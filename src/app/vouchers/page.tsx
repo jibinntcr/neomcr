@@ -1,0 +1,579 @@
+"use client";
+
+import React, { Suspense, useMemo, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import {
+  Copy,
+  Download,
+  Edit3,
+  Eye,
+  FileText,
+  History,
+  MessageCircle,
+  PlusCircle,
+  Printer,
+  Search,
+  XCircle,
+} from "lucide-react";
+import { toast } from "sonner";
+import { useFleet } from "@/context/fleet-context";
+import {
+  canCreateOrEditDispatch,
+  formatDisplayDate,
+  formatINR,
+  formatNumberIN,
+} from "@/lib/format";
+import { updateVoucherStatus } from "@/lib/repository";
+import {
+  downloadVoucherPdf,
+  printVoucherPdf,
+  shareVoucherViaWhatsApp,
+} from "@/lib/voucher-pdf";
+import { VoucherPreviewModal } from "@/components/vouchers/voucher-preview-modal";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import type { VoucherRecord, VoucherStatus } from "@/types/fleet";
+
+const VOUCHER_STATUSES: Array<"ALL" | VoucherStatus> = [
+  "ALL",
+  "Draft",
+  "Generated",
+  "Shared",
+  "Printed",
+  "Dispatched",
+  "Cancelled",
+];
+
+function statusBadgeVariant(status: VoucherStatus) {
+  switch (status) {
+    case "Generated":
+      return "default";
+    case "Shared":
+      return "info";
+    case "Printed":
+      return "gold";
+    case "Dispatched":
+      return "success";
+    case "Cancelled":
+      return "danger";
+    default:
+      return "warning";
+  }
+}
+
+function VouchersScreenContent() {
+  const searchParams = useSearchParams();
+  const initialQuery = searchParams.get("q") || "";
+
+  const { currentUser, vouchers, refreshData } = useFleet();
+  const [searchQuery, setSearchQuery] = useState(initialQuery);
+  const [dateFilter, setDateFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"ALL" | VoucherStatus>("ALL");
+  const [previewVoucher, setPreviewVoucher] = useState<VoucherRecord | null>(
+    null
+  );
+  const [historyVoucherNumber, setHistoryVoucherNumber] = useState<
+    string | null
+  >(null);
+
+  const canManage = currentUser
+    ? canCreateOrEditDispatch(currentUser.role)
+    : false;
+
+  // Group all versions by voucher_number for immutable version history access
+  const versionsByVoucherNumber = useMemo(() => {
+    const map = new Map<string, VoucherRecord[]>();
+    for (const v of vouchers) {
+      const list = map.get(v.voucher_number) || [];
+      list.push(v);
+      list.sort((a, b) => b.version - a.version);
+      map.set(v.voucher_number, list);
+    }
+    return map;
+  }, [vouchers]);
+
+  const latestVouchers = useMemo(() => {
+    return vouchers.filter((v) => v.is_latest);
+  }, [vouchers]);
+
+  const filteredVouchers = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return latestVouchers.filter((v) => {
+      if (statusFilter !== "ALL" && v.status !== statusFilter) return false;
+      if (dateFilter && v.voucher_date !== dateFilter) return false;
+      if (!q) return true;
+      return (
+        v.voucher_number.toLowerCase().includes(q) ||
+        v.vehicle_number.toLowerCase().includes(q) ||
+        v.customer_name.toLowerCase().includes(q) ||
+        v.destination.toLowerCase().includes(q) ||
+        v.driver_name.toLowerCase().includes(q)
+      );
+    });
+  }, [dateFilter, latestVouchers, searchQuery, statusFilter]);
+
+  const handleQuickDownload = async (v: VoucherRecord) => {
+    await downloadVoucherPdf(v);
+    if (canManage && currentUser && v.status === "Draft") {
+      await updateVoucherStatus({
+        voucherId: v.id,
+        status: "Generated",
+        actor: currentUser,
+        note: "Downloaded PDF voucher",
+      });
+      await refreshData();
+    }
+    toast.success(`Downloaded ${v.voucher_number} (v${v.version}) PDF.`);
+  };
+
+  const handleQuickReprint = async (v: VoucherRecord) => {
+    await printVoucherPdf(v);
+    if (
+      canManage &&
+      currentUser &&
+      v.status !== "Dispatched" &&
+      v.status !== "Cancelled"
+    ) {
+      await updateVoucherStatus({
+        voucherId: v.id,
+        status: "Printed",
+        actor: currentUser,
+        note: "Reprinted A4 voucher",
+      });
+      await refreshData();
+    }
+    toast.success(`Sent ${v.voucher_number} to A4 print view.`);
+  };
+
+  const handleQuickWhatsApp = async (v: VoucherRecord) => {
+    await shareVoucherViaWhatsApp(v);
+    if (
+      canManage &&
+      currentUser &&
+      v.status !== "Dispatched" &&
+      v.status !== "Cancelled"
+    ) {
+      await updateVoucherStatus({
+        voucherId: v.id,
+        status: "Shared",
+        actor: currentUser,
+        note: "Shared voucher via WhatsApp",
+      });
+      await refreshData();
+    }
+  };
+
+  const handleStatusChange = async (
+    v: VoucherRecord,
+    nextStatus: VoucherStatus
+  ) => {
+    if (!currentUser || !canManage) return;
+    try {
+      await updateVoucherStatus({
+        voucherId: v.id,
+        status: nextStatus,
+        actor: currentUser,
+      });
+      await refreshData();
+      toast.success(`${v.voucher_number} marked as ${nextStatus}.`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Status update failed");
+    }
+  };
+
+  const versionHistoryList = historyVoucherNumber
+    ? versionsByVoucherNumber.get(historyVoucherNumber) || []
+    : [];
+
+  return (
+    <div className="space-y-5">
+      {/* Header */}
+      <div className="rounded-2xl bg-[#0B1D3A] text-white p-5 border-b-4 border-[#C89B3C] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <span className="text-[11px] font-bold uppercase tracking-widest text-[#E3BC63]">
+            CUSTOMER-SAFE LORRY HIRE DOCUMENTS
+          </span>
+          <h1 className="text-xl sm:text-2xl font-extrabold mt-0.5">
+            Lorry Hire Voucher Ledger
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-300 mt-0.5">
+            Search, preview, reprint, download, WhatsApp-share, or inspect
+            immutable voucher version history.
+          </p>
+        </div>
+
+        {canManage && (
+          <Button asChild variant="gold" size="lg">
+            <Link href="/dispatch/new">
+              <PlusCircle className="h-5 w-5" />
+              New Voucher
+            </Link>
+          </Button>
+        )}
+      </div>
+
+      {/* Search & Date/Status Filters */}
+      <Card>
+        <CardContent className="p-4 space-y-3">
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+            <div className="sm:col-span-6 relative">
+              <Search className="h-4 w-4 text-slate-400 absolute left-3.5 top-4" />
+              <Input
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search by voucher #, vehicle # (KL-07-AB-1234), or customer..."
+                className="pl-10"
+              />
+            </div>
+
+            <div className="sm:col-span-3">
+              <Input
+                type="date"
+                aria-label="Filter by voucher date"
+                value={dateFilter}
+                onChange={(e) => setDateFilter(e.target.value)}
+              />
+            </div>
+
+            <div className="sm:col-span-3 flex items-center gap-2">
+              <select
+                aria-label="Filter by voucher status"
+                value={statusFilter}
+                onChange={(e) =>
+                  setStatusFilter(e.target.value as "ALL" | VoucherStatus)
+                }
+                className="flex h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800"
+              >
+                {VOUCHER_STATUSES.map((st) => (
+                  <option key={st} value={st}>
+                    {st === "ALL" ? "All Statuses" : st}
+                  </option>
+                ))}
+              </select>
+
+              {(searchQuery || dateFilter || statusFilter !== "ALL") && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  title="Clear filters"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setDateFilter("");
+                    setStatusFilter("ALL");
+                  }}
+                >
+                  <XCircle className="h-5 w-5 text-slate-500" />
+                </Button>
+              )}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Voucher Cards / Responsive Table */}
+      <div className="space-y-3">
+        {filteredVouchers.length === 0 ? (
+          <Card>
+            <CardContent className="p-8 text-center text-sm text-slate-500">
+              No Lorry Hire Vouchers matched your search criteria.
+            </CardContent>
+          </Card>
+        ) : (
+          filteredVouchers.map((v) => {
+            const allVersions =
+              versionsByVoucherNumber.get(v.voucher_number) || [v];
+            return (
+              <Card
+                key={v.id}
+                className="hover:border-[#C89B3C] transition shadow-2xs"
+              >
+                <CardContent className="p-4 sm:p-5">
+                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    {/* Left Info */}
+                    <div className="space-y-1.5 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-base font-black text-[#0B1D3A]">
+                          {v.voucher_number}
+                        </span>
+                        <Badge variant={statusBadgeVariant(v.status)}>
+                          {v.status}
+                        </Badge>
+                        <Badge variant="neutral">{v.vehicle_number}</Badge>
+                        {allVersions.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setHistoryVoucherNumber(v.voucher_number)
+                            }
+                            className="inline-flex items-center gap-1 rounded-full bg-amber-100 text-[#7A5913] px-2.5 py-0.5 text-xs font-bold hover:bg-amber-200 cursor-pointer"
+                          >
+                            <History className="h-3 w-3" />
+                            v{v.version} ({allVersions.length} versions)
+                          </button>
+                        )}
+                      </div>
+
+                      <p className="text-sm font-bold text-slate-900">
+                        {v.customer_name}{" "}
+                        <span className="text-slate-400 font-normal">•</span>{" "}
+                        <span className="text-xs font-medium text-slate-600">
+                          {v.loading_location} →{" "}
+                          <strong className="text-[#0B1D3A]">
+                            {v.destination}
+                          </strong>
+                        </span>
+                      </p>
+
+                      <p className="text-xs text-slate-500">
+                        Date:{" "}
+                        <strong className="text-slate-700">
+                          {formatDisplayDate(v.voucher_date)}
+                        </strong>{" "}
+                        • Driver: {v.driver_name} ({v.driver_mobile}) •{" "}
+                        {v.material_description} (
+                        {formatNumberIN(v.total_sheets)} sheets,{" "}
+                        {v.total_weight_mt} MT)
+                      </p>
+                    </div>
+
+                    {/* Right Customer Freight + Actions */}
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between lg:justify-end gap-3 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100">
+                      <div className="sm:text-right">
+                        <span className="block text-[10px] font-bold uppercase text-slate-400">
+                          Lorry Hire Freight
+                        </span>
+                        <span className="text-lg font-black text-[#0B1D3A]">
+                          {formatINR(v.lorry_hire_amount)}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Button
+                          size="sm"
+                          variant="gold"
+                          onClick={() => setPreviewVoucher(v)}
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                          Preview PDF
+                        </Button>
+
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleQuickReprint(v)}
+                          title="Reprint A4 voucher"
+                        >
+                          <Printer className="h-3.5 w-3.5" />
+                          Print
+                        </Button>
+
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleQuickDownload(v)}
+                          title="Download A4 PDF"
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                          PDF
+                        </Button>
+
+                        <Button
+                          size="sm"
+                          variant="emerald"
+                          onClick={() => handleQuickWhatsApp(v)}
+                          title="Share via WhatsApp"
+                        >
+                          <MessageCircle className="h-3.5 w-3.5" />
+                        </Button>
+
+                        {canManage && (
+                          <>
+                            <Button
+                              asChild
+                              size="sm"
+                              variant="outline"
+                              title="Edit & issue new version (preserves history)"
+                            >
+                              <Link href={`/dispatch/new?edit=${v.dispatch_id}`}>
+                                <Edit3 className="h-3.5 w-3.5" />
+                              </Link>
+                            </Button>
+
+                            <Button
+                              asChild
+                              size="sm"
+                              variant="outline"
+                              title="Duplicate as new draft dispatch"
+                            >
+                              <Link
+                                href={`/dispatch/new?duplicate=${v.dispatch_id}`}
+                              >
+                                <Copy className="h-3.5 w-3.5" />
+                              </Link>
+                            </Button>
+
+                            <select
+                              aria-label={`Change status for ${v.voucher_number}`}
+                              value={v.status}
+                              onChange={(e) =>
+                                handleStatusChange(
+                                  v,
+                                  e.target.value as VoucherStatus
+                                )
+                              }
+                              className="h-9 rounded-lg border border-slate-300 bg-slate-50 px-2 text-xs font-semibold text-slate-700 cursor-pointer"
+                            >
+                              {(
+                                [
+                                  "Draft",
+                                  "Generated",
+                                  "Shared",
+                                  "Printed",
+                                  "Dispatched",
+                                  "Cancelled",
+                                ] as VoucherStatus[]
+                              ).map((st) => (
+                                <option key={st} value={st}>
+                                  {st}
+                                </option>
+                              ))}
+                            </select>
+                          </>
+                        )}
+
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() =>
+                            setHistoryVoucherNumber(v.voucher_number)
+                          }
+                          title="View immutable version history"
+                        >
+                          <History className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })
+        )}
+      </div>
+
+      {/* Voucher Preview & Action Modal */}
+      <VoucherPreviewModal
+        voucher={previewVoucher}
+        open={Boolean(previewVoucher)}
+        onOpenChange={(open) => {
+          if (!open) setPreviewVoucher(null);
+        }}
+      />
+
+      {/* Immutable Version History Modal */}
+      <Dialog
+        open={Boolean(historyVoucherNumber)}
+        onOpenChange={(open) => {
+          if (!open) setHistoryVoucherNumber(null);
+        }}
+      >
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <FileText className="h-5 w-5 text-[#C89B3C]" />
+              Voucher Version History — {historyVoucherNumber}
+            </DialogTitle>
+            <DialogDescription>
+              Issued vouchers are never silently overwritten. Every edit after
+              issuance creates a numbered revision preserving prior copies.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3">
+            {versionHistoryList.map((ver) => (
+              <Card key={ver.id} className="bg-slate-50">
+                <CardHeader className="p-3.5 pb-2">
+                  <div className="flex items-center justify-between">
+                    <CardTitle className="text-sm flex items-center gap-2">
+                      Version {ver.version}
+                      {ver.is_latest && (
+                        <Badge variant="gold">Current Latest</Badge>
+                      )}
+                      <Badge variant={statusBadgeVariant(ver.status)}>
+                        {ver.status}
+                      </Badge>
+                    </CardTitle>
+                    <span className="text-sm font-black text-[#0B1D3A]">
+                      {formatINR(ver.lorry_hire_amount)}
+                    </span>
+                  </div>
+                  <CardDescription>
+                    Issued {new Date(ver.generated_at).toLocaleString()} by{" "}
+                    {ver.generated_by_name || "Operator"} •{" "}
+                    {ver.change_note || "Snapshot"}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="p-3.5 pt-1 flex items-center justify-between text-xs text-slate-600">
+                  <span>
+                    {ver.vehicle_number} • {ver.customer_name} →{" "}
+                    {ver.destination}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setHistoryVoucherNumber(null);
+                        setPreviewVoucher(ver);
+                      }}
+                    >
+                      Preview
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="default"
+                      onClick={() => downloadVoucherPdf(ver)}
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      PDF v{ver.version}
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+export default function VouchersPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="p-8 text-center text-sm text-slate-500">
+          Loading vouchers...
+        </div>
+      }
+    >
+      <VouchersScreenContent />
+    </Suspense>
+  );
+}
