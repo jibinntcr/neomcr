@@ -207,7 +207,7 @@ function VouchersScreenContent() {
   return (
     <div className="space-y-5">
       {/* Header */}
-      <div className="rounded-2xl bg-[#0B1D3A] text-white p-5 border-b-4 border-[#C89B3C]">
+      <div className="lf-hero text-white p-5">
         <div>
           <span className="text-[11px] font-bold uppercase tracking-widest text-[#E3BC63]">
             CUSTOMER-SAFE LORRY HIRE DOCUMENTS

@@ -152,7 +152,7 @@ export default function DispatchControlPage() {
   return (
     <div className="space-y-5">
       {/* Header */}
-      <div className="rounded-2xl bg-[#0B1D3A] text-white p-5 border-b-4 border-[#C89B3C] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="lf-hero text-white p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <span className="text-[11px] font-bold uppercase tracking-widest text-[#E3BC63]">
             GATE & YARD GOVERNANCE

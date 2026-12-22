@@ -42,7 +42,7 @@ export default function MoreMenuPage() {
 
   return (
     <div className="space-y-5 max-w-3xl mx-auto">
-      <div className="rounded-2xl bg-[#0B1D3A] text-white p-5 border-b-4 border-[#C89B3C]">
+      <div className="lf-hero text-white p-5">
         <span className="text-[11px] font-bold uppercase tracking-widest text-[#E3BC63]">
           LORRYFLEET • MODULES &amp; SYSTEM CONTROLS
         </span>

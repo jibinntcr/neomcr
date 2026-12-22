@@ -9,9 +9,9 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-[#0B1D3A] text-white shadow-sm hover:bg-[#132C54]",
+          "bg-gradient-to-b from-[#16305c] to-[#0B1D3A] text-white shadow-sm hover:from-[#1b3a6e] hover:to-[#0f2447]",
         gold:
-          "bg-[#C89B3C] text-[#0B1D3A] font-bold shadow-sm hover:bg-[#d8ab4c]",
+          "bg-gradient-to-b from-[#E3BC63] to-[#C89B3C] text-[#0B1D3A] font-bold shadow-[0_6px_16px_-6px_rgba(200,155,60,0.7)] hover:from-[#ecc873] hover:to-[#d1a445]",
         destructive:
           "bg-red-600 text-white shadow-sm hover:bg-red-700",
         outline:

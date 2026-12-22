@@ -89,10 +89,10 @@ export default function DashboardPage() {
   return (
     <div className="space-y-6">
       {/* Executive Top Hero Banner */}
-      <div className="rounded-2xl bg-[#0B1D3A] text-white p-5 sm:p-6 shadow-md border-b-4 border-[#C89B3C] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="lf-hero text-white p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
-            <span className="text-[11px] font-bold uppercase tracking-widest text-[#E3BC63]">
+            <span className="min-h-8 leading-4 text-[11px] font-bold uppercase tracking-widest text-[#E3BC63]">
               LORRYFLEET • INTERSTATE DISPATCH COMMAND
             </span>
           </div>
@@ -239,7 +239,7 @@ export default function DashboardPage() {
           {financeAllowed ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
               <div className="rounded-xl bg-slate-50 border border-slate-200 p-4">
-                <p className="text-[11px] font-bold uppercase text-slate-500">
+                <p className="min-h-8 leading-4 text-[11px] font-bold uppercase text-slate-500">
                   Total Customer Freight
                 </p>
                 <p className="text-xl font-extrabold text-[#0B1D3A] mt-1">
@@ -251,7 +251,7 @@ export default function DashboardPage() {
               </div>
 
               <div className="rounded-xl bg-slate-50 border border-slate-200 p-4">
-                <p className="text-[11px] font-bold uppercase text-slate-500">
+                <p className="min-h-8 leading-4 text-[11px] font-bold uppercase text-slate-500">
                   Total Actual Transport Cost
                 </p>
                 <p className="text-xl font-extrabold text-slate-800 mt-1">
@@ -263,7 +263,7 @@ export default function DashboardPage() {
               </div>
 
               <div className="rounded-xl bg-[#0B1D3A] text-white p-4">
-                <p className="text-[11px] font-bold uppercase text-[#E3BC63] flex items-center gap-1">
+                <p className="min-h-8 leading-4 text-[11px] font-bold uppercase text-[#E3BC63] flex items-start gap-1">
                   <TrendingUp className="h-3.5 w-3.5" />
                   Total Freight Margin
                 </p>
@@ -276,7 +276,7 @@ export default function DashboardPage() {
               </div>
 
               <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-4">
-                <p className="text-[11px] font-bold uppercase text-emerald-700 flex items-center gap-1">
+                <p className="min-h-8 leading-4 text-[11px] font-bold uppercase text-emerald-700 flex items-start gap-1">
                   <Wallet className="h-3.5 w-3.5" />
                   Margin Collected
                 </p>
@@ -289,7 +289,7 @@ export default function DashboardPage() {
               </div>
 
               <div className="rounded-xl bg-amber-50 border border-amber-200 p-4">
-                <p className="text-[11px] font-bold uppercase text-amber-800">
+                <p className="min-h-8 leading-4 text-[11px] font-bold uppercase text-amber-800">
                   Margin Pending Collection
                 </p>
                 <p className="text-xl font-extrabold text-amber-900 mt-1">

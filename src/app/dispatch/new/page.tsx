@@ -4,19 +4,24 @@ import React, { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertCircle,
+  ArrowRight,
   CheckCircle2,
   FileText,
   History,
   Lock,
+  MapPin,
+  Package,
   Plus,
   Save,
   ShieldAlert,
   Sparkles,
   Trash2,
   Truck,
+  Wallet,
   WifiOff,
 } from "lucide-react";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 import { useFleet } from "@/context/fleet-context";
 import {
   amountToIndianWords,
@@ -65,6 +70,144 @@ const CAPACITY_PRESETS: VehicleCapacityPreset[] = [
 function parseCapacityMt(label: string): number {
   const m = label.match(/(\d+(\.\d+)?)/);
   return m ? parseFloat(m[1]) : 19;
+}
+
+/* ---------------------------------------------------------------------------
+   Presentational helpers (UI only — no business logic)
+--------------------------------------------------------------------------- */
+function Field({
+  label,
+  htmlFor,
+  required,
+  hint,
+  className,
+  children,
+}: {
+  label: string;
+  htmlFor?: string;
+  required?: boolean;
+  hint?: string;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className={cn("flex flex-col gap-1.5 min-w-0", className)}>
+      <Label htmlFor={htmlFor}>
+        {label}
+        {required && <span className="text-[#C89B3C] ml-0.5">*</span>}
+      </Label>
+      {children}
+      {hint && <p className="text-[11px] leading-4 text-slate-500">{hint}</p>}
+    </div>
+  );
+}
+
+function SectionHeader({
+  step,
+  icon: Icon,
+  title,
+  description,
+  action,
+}: {
+  step: string;
+  icon: React.ComponentType<{ className?: string }>;
+  title: string;
+  description: string;
+  action?: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-start justify-between gap-3 px-5 pt-5 pb-4 border-b border-slate-100 bg-gradient-to-b from-slate-50/70 to-white">
+      <div className="flex items-start gap-3 min-w-0">
+        <div className="relative h-11 w-11 shrink-0 rounded-xl bg-[#0B1D3A] text-[#E3BC63] flex items-center justify-center shadow-sm">
+          <Icon className="h-5 w-5" />
+          <span className="absolute -top-1.5 -right-1.5 h-5 w-5 rounded-full bg-[#C89B3C] text-[#0B1D3A] text-[10px] font-black flex items-center justify-center ring-2 ring-white">
+            {step}
+          </span>
+        </div>
+        <div className="min-w-0">
+          <h2 className="text-base font-extrabold text-[#0B1D3A] leading-tight">
+            {title}
+          </h2>
+          <p className="text-xs text-slate-500 mt-1 leading-snug">
+            {description}
+          </p>
+        </div>
+      </div>
+      {action}
+    </div>
+  );
+}
+
+function QuickChip({
+  active,
+  onClick,
+  children,
+}: {
+  active?: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "rounded-full px-3 py-1 text-[11px] font-semibold border transition cursor-pointer",
+        active
+          ? "bg-[#0B1D3A] text-white border-[#0B1D3A] shadow-sm"
+          : "bg-white text-slate-700 border-slate-200 hover:border-[#C89B3C] hover:text-[#0B1D3A]"
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+function MoneyInput({
+  id,
+  value,
+  onChange,
+  placeholder,
+}: {
+  id: string;
+  value: string;
+  onChange: (v: string) => void;
+  placeholder?: string;
+}) {
+  return (
+    <div className="relative">
+      <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-base font-bold text-[#9A7120]">
+        ₹
+      </span>
+      <Input
+        id={id}
+        type="number"
+        inputMode="numeric"
+        min={0}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="pl-9 font-bold text-base"
+        placeholder={placeholder}
+      />
+    </div>
+  );
+}
+
+function SummaryRow({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="text-xs leading-relaxed">
+      <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-0.5">
+        {label}
+      </span>
+      <div className="text-[13px]">{children}</div>
+    </div>
+  );
 }
 
 function NewDispatchFormContent() {
@@ -568,47 +711,53 @@ function NewDispatchFormContent() {
     ])
   );
 
+  const capacityPct =
+    effectiveCapacityMt > 0
+      ? Math.min(100, Math.round((totalWeightMt / effectiveCapacityMt) * 100))
+      : 0;
+  const overCapacity = totalWeightMt > effectiveCapacityMt * 1.05;
+
   return (
-    <div className="space-y-5 max-w-4xl mx-auto">
-      {/* Header Banner */}
-      <div className="rounded-2xl bg-[#0B1D3A] text-white p-5 border-b-4 border-[#C89B3C] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
+    <div className="mx-auto w-full max-w-6xl space-y-5">
+      {/* ================= HERO HEADER ================= */}
+      <div className="lf-hero text-white p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[11px] font-bold uppercase tracking-widest text-[#E3BC63]">
+            <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#E3BC63]">
               {editingDispatch
-                ? "EDIT EXISTING DISPATCH"
+                ? "Edit existing dispatch"
                 : duplicatingDispatch
-                ? `DUPLICATING ${duplicatingDispatch.voucher_number} AS NEW DRAFT`
-                : "INTERSTATE TRUCK BOOKING"}
+                ? `Duplicating ${duplicatingDispatch.voucher_number} as new draft`
+                : "Interstate truck booking"}
             </span>
             {lastAutoSaveTime && (
-              <Badge className="bg-white/15 text-emerald-300 text-[10px]">
+              <Badge className="bg-emerald-400/15 text-emerald-300 border border-emerald-400/30 text-[10px]">
+                <CheckCircle2 className="h-3 w-3" />
                 Auto-saved {lastAutoSaveTime}
               </Badge>
             )}
           </div>
-          <h1 className="text-xl sm:text-2xl font-extrabold mt-0.5">
+          <h1 className="text-xl sm:text-[26px] font-extrabold leading-tight mt-1.5 tracking-tight">
             {editingDispatch
               ? `Edit ${editingDispatch.voucher_number}`
               : "New Truck Dispatch & Lorry Hire Voucher"}
           </h1>
         </div>
 
-        <div className="flex items-center gap-3 bg-white/10 rounded-xl px-3.5 py-2 border border-white/15">
-          <div>
-            <span className="text-[10px] uppercase text-slate-300 block">
+        <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-white/15 border border-white/15 shrink-0 lg:min-w-[300px]">
+          <div className="bg-white/[0.07] px-4 py-2.5">
+            <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-300">
               Dispatch ID
             </span>
-            <span className="text-xs font-bold text-white">
+            <span className="block text-sm font-bold text-white mt-0.5">
               {editingDispatch?.dispatch_number || nextDispatchCode}
             </span>
           </div>
-          <div className="h-7 w-px bg-white/20" />
-          <div>
-            <span className="text-[10px] uppercase text-[#E3BC63] block">
+          <div className="bg-[#C89B3C]/15 px-4 py-2.5">
+            <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#E3BC63]">
               Voucher No.
             </span>
-            <span className="text-sm font-black text-[#E3BC63]">
+            <span className="block text-sm font-black text-[#F2CF7D] mt-0.5">
               {editingDispatch?.voucher_number || nextVoucherCode}
             </span>
           </div>
@@ -621,9 +770,9 @@ function NewDispatchFormContent() {
           <WifiOff className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
           <div>
             <p className="font-bold">
-              Offline Night-Yard Mode Active — Zero Data Loss Protection
+              Offline night-yard mode active — zero data loss protection
             </p>
-            <p className="mt-0.5">
+            <p className="mt-0.5 leading-relaxed">
               Every field is saved locally as you type. Submitting this form will
               store the dispatch in the offline queue and sync automatically when
               connectivity returns.
@@ -634,7 +783,7 @@ function NewDispatchFormContent() {
 
       {/* Restore Unsaved Auto-Draft Banner */}
       {savedDraftBanner && !editingDispatch && !duplicatingDispatch && (
-        <div className="rounded-2xl border border-[#C89B3C] bg-amber-50/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="rounded-2xl border border-[#C89B3C]/60 bg-gradient-to-r from-amber-50 to-white p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 text-xs text-slate-800">
             <Sparkles className="h-4 w-4 text-[#9A7120] shrink-0" />
             <span>
@@ -666,610 +815,713 @@ function NewDispatchFormContent() {
         </div>
       )}
 
-      {/* ===================================================================
-          SECTION A: BOOKING DETAILS
-      =================================================================== */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle>A. Booking & Route Details</CardTitle>
-          <CardDescription>
-            Select from saved master entries or type directly for fast mobile
-            booking.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="dispatchDate">Dispatch Date</Label>
-            <Input
-              id="dispatchDate"
-              type="date"
-              value={dispatchDate}
-              onChange={(e) => setDispatchDate(e.target.value)}
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-5 items-start">
+        {/* =============== MAIN FORM COLUMN =============== */}
+        <div className="space-y-5 min-w-0">
+          {/* ---------- SECTION A: BOOKING & ROUTE ---------- */}
+          <Card className="overflow-hidden">
+            <SectionHeader
+              step="1"
+              icon={MapPin}
+              title="Booking & route"
+              description="Pick from saved entries or type directly — new entries are saved to Master Data automatically."
             />
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="sourcingCompany">Sourcing Company</Label>
-            <Input
-              id="sourcingCompany"
-              value={sourcingCompany}
-              onChange={(e) => setSourcingCompany(e.target.value)}
-              placeholder="Company Name Printed on Voucher"
-            />
-          </div>
-
-          <div className="space-y-1.5 sm:col-span-2">
-            <Label htmlFor="customerName">Customer Name *</Label>
-            <Input
-              id="customerName"
-              list="lf-customers-list"
-              value={customerName}
-              onChange={(e) => handleSelectCustomer(e.target.value)}
-              placeholder="Select or type customer (e.g. ABC Packaging)"
-            />
-            <datalist id="lf-customers-list">
-              {customers
-                .filter((c) => c.is_active)
-                .map((c) => (
-                  <option key={c.id} value={c.name}>
-                    {c.city}, {c.state}
-                  </option>
-                ))}
-            </datalist>
-            {/* Quick customer chips for 1-tap mobile entry */}
-            <div className="flex flex-wrap gap-1.5 pt-1">
-              {customers.slice(0, 4).map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => handleSelectCustomer(c.name)}
-                  className={`rounded-full px-2.5 py-1 text-[11px] font-semibold border transition cursor-pointer ${
-                    customerName === c.name
-                      ? "bg-[#0B1D3A] text-white border-[#0B1D3A]"
-                      : "bg-slate-100 text-slate-700 border-slate-200 hover:border-[#C89B3C]"
-                  }`}
-                >
-                  {c.name}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="loadingLocation">Loading Location *</Label>
-            <Input
-              id="loadingLocation"
-              list="lf-loading-list"
-              value={loadingLocation}
-              onChange={(e) => setLoadingLocation(e.target.value)}
-              placeholder="Main Panels Warehouse, Kerala"
-            />
-            <datalist id="lf-loading-list">
-              {loadingLocations.map((loc) => (
-                <option key={loc.id} value={loc.name} />
-              ))}
-            </datalist>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="destination">Destination (City, State) *</Label>
-            <Input
-              id="destination"
-              list="lf-destination-list"
-              value={destination}
-              onChange={(e) => setDestination(e.target.value)}
-              placeholder="e.g. Hyderabad, Telangana"
-            />
-            <datalist id="lf-destination-list">
-              {destinationLocations.map((loc) => (
-                <option key={loc.id} value={loc.name} />
-              ))}
-            </datalist>
-          </div>
-
-          <div className="space-y-1.5 sm:col-span-2">
-            <Label htmlFor="transportAgency">Transport Agency</Label>
-            <Input
-              id="transportAgency"
-              list="lf-agencies-list"
-              value={transportAgencyName}
-              onChange={(e) => {
-                setTransportAgencyName(e.target.value);
-                const found = agencies.find(
-                  (a) =>
-                    a.name.toLowerCase() === e.target.value.trim().toLowerCase()
-                );
-                setTransportAgencyId(found ? found.id : null);
-              }}
-              placeholder="Select or type transport agency"
-            />
-            <datalist id="lf-agencies-list">
-              {agencies.map((a) => (
-                <option key={a.id} value={a.name} />
-              ))}
-            </datalist>
-          </div>
-
-          {/* Route-Wise Previous Rate Lookup */}
-          {routeRates.length > 0 && (
-            <div className="sm:col-span-2 rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-2">
-              <p className="text-xs font-bold text-[#0B1D3A] flex items-center gap-1.5">
-                <History className="h-3.5 w-3.5 text-[#C89B3C]" />
-                Previous Freight Rates for &ldquo;{destination}&rdquo; (Tap to
-                apply)
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {routeRates.map((r) => (
-                  <button
-                    key={r.dispatch_id}
-                    type="button"
-                    onClick={() => {
-                      if (
-                        r.actual_transport_cost !== null &&
-                        r.actual_transport_cost !== undefined
-                      ) {
-                        setActualTransportCost(String(r.actual_transport_cost));
-                        setFreightMargin(String(r.expected_margin || 0));
-                      } else {
-                        setActualTransportCost(String(r.customer_freight));
-                        setFreightMargin("0");
-                      }
-                      toast.info(
-                        `Applied previous rate from ${r.voucher_number}`
-                      );
-                    }}
-                    className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-left text-xs hover:border-[#C89B3C] cursor-pointer"
-                  >
-                    <span className="font-bold text-[#0B1D3A]">
-                      {formatINR(r.customer_freight)}
-                    </span>{" "}
-                    <span className="text-slate-500">
-                      ({r.vehicle_capacity} • {formatDisplayDate(r.dispatch_date)})
-                    </span>
-                    {financeVisible && r.actual_transport_cost !== null && (
-                      <span className="block text-[10px] text-emerald-700 font-semibold">
-                        Cost: {formatINR(r.actual_transport_cost)} | Margin:{" "}
-                        {formatINR(r.expected_margin)}
-                      </span>
-                    )}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* ===================================================================
-          SECTION B: VEHICLE & DRIVER DETAILS
-      =================================================================== */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="flex items-center gap-2">
-            <Truck className="h-4 w-4 text-[#C89B3C]" />
-            B. Vehicle & Driver Details
-          </CardTitle>
-          <CardDescription>
-            Selecting a registered truck automatically fills capacity, agency,
-            and regular driver.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="vehicleNumber">
-                Vehicle Registration Number *
-              </Label>
-              <Input
-                id="vehicleNumber"
-                list="lf-vehicles-list"
-                value={vehicleNumber}
-                onChange={(e) =>
-                  handleSelectVehicle(e.target.value.toUpperCase())
-                }
-                placeholder="KL-07-AB-1234"
-                className="font-bold uppercase tracking-wider"
-              />
-              <datalist id="lf-vehicles-list">
-                {vehicles.map((v) => (
-                  <option key={v.id} value={v.registration_number}>
-                    {v.capacity_label} — {v.vehicle_type}
-                  </option>
-                ))}
-              </datalist>
-              <div className="flex flex-wrap gap-1.5 pt-1">
-                {vehicles.slice(0, 4).map((v) => (
-                  <button
-                    key={v.id}
-                    type="button"
-                    onClick={() => handleSelectVehicle(v.registration_number)}
-                    className="rounded-full bg-slate-100 border border-slate-200 px-2.5 py-0.5 text-[11px] font-bold text-[#0B1D3A] hover:border-[#C89B3C] cursor-pointer"
-                  >
-                    {v.registration_number}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label>Vehicle Capacity *</Label>
-              <div className="grid grid-cols-3 gap-2">
-                {CAPACITY_PRESETS.map((cap) => (
-                  <button
-                    key={cap}
-                    type="button"
-                    onClick={() => setCapacityPreset(cap)}
-                    className={`h-10 rounded-xl text-xs font-bold border transition cursor-pointer ${
-                      capacityPreset === cap
-                        ? "bg-[#0B1D3A] text-white border-[#0B1D3A]"
-                        : "bg-white text-slate-700 border-slate-300 hover:border-[#C89B3C]"
-                    }`}
-                  >
-                    {cap}
-                  </button>
-                ))}
-              </div>
-              {capacityPreset === "Custom" && (
+            <CardContent className="pt-5 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-5">
+              <Field label="Dispatch date" htmlFor="dispatchDate">
                 <Input
-                  value={customCapacityLabel}
-                  onChange={(e) => setCustomCapacityLabel(e.target.value)}
-                  placeholder="Enter custom capacity (e.g. 22 MT)"
-                  className="mt-2"
+                  id="dispatchDate"
+                  type="date"
+                  value={dispatchDate}
+                  onChange={(e) => setDispatchDate(e.target.value)}
                 />
+              </Field>
+
+              <Field label="Sourcing company" htmlFor="sourcingCompany">
+                <Input
+                  id="sourcingCompany"
+                  value={sourcingCompany}
+                  onChange={(e) => setSourcingCompany(e.target.value)}
+                  placeholder="Company name printed on voucher"
+                />
+              </Field>
+
+              <Field
+                label="Customer name"
+                htmlFor="customerName"
+                required
+                className="sm:col-span-2"
+              >
+                <Input
+                  id="customerName"
+                  list="lf-customers-list"
+                  value={customerName}
+                  onChange={(e) => handleSelectCustomer(e.target.value)}
+                  placeholder="Select or type customer (e.g. ABC Packaging)"
+                />
+                <datalist id="lf-customers-list">
+                  {customers
+                    .filter((c) => c.is_active)
+                    .map((c) => (
+                      <option key={c.id} value={c.name}>
+                        {c.city}, {c.state}
+                      </option>
+                    ))}
+                </datalist>
+                {customers.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 pt-0.5">
+                    {customers.slice(0, 4).map((c) => (
+                      <QuickChip
+                        key={c.id}
+                        active={customerName === c.name}
+                        onClick={() => handleSelectCustomer(c.name)}
+                      >
+                        {c.name}
+                      </QuickChip>
+                    ))}
+                  </div>
+                )}
+              </Field>
+
+              <Field label="Loading location" htmlFor="loadingLocation" required>
+                <Input
+                  id="loadingLocation"
+                  list="lf-loading-list"
+                  value={loadingLocation}
+                  onChange={(e) => setLoadingLocation(e.target.value)}
+                  placeholder="Main Panels Warehouse, Kerala"
+                />
+                <datalist id="lf-loading-list">
+                  {loadingLocations.map((loc) => (
+                    <option key={loc.id} value={loc.name} />
+                  ))}
+                </datalist>
+              </Field>
+
+              <Field label="Destination (city, state)" htmlFor="destination" required>
+                <Input
+                  id="destination"
+                  list="lf-destination-list"
+                  value={destination}
+                  onChange={(e) => setDestination(e.target.value)}
+                  placeholder="e.g. Hyderabad, Telangana"
+                />
+                <datalist id="lf-destination-list">
+                  {destinationLocations.map((loc) => (
+                    <option key={loc.id} value={loc.name} />
+                  ))}
+                </datalist>
+              </Field>
+
+              <Field
+                label="Transport agency"
+                htmlFor="transportAgency"
+                className="sm:col-span-2"
+              >
+                <Input
+                  id="transportAgency"
+                  list="lf-agencies-list"
+                  value={transportAgencyName}
+                  onChange={(e) => {
+                    setTransportAgencyName(e.target.value);
+                    const found = agencies.find(
+                      (a) =>
+                        a.name.toLowerCase() ===
+                        e.target.value.trim().toLowerCase()
+                    );
+                    setTransportAgencyId(found ? found.id : null);
+                  }}
+                  placeholder="Select or type transport agency"
+                />
+                <datalist id="lf-agencies-list">
+                  {agencies.map((a) => (
+                    <option key={a.id} value={a.name} />
+                  ))}
+                </datalist>
+              </Field>
+
+              {/* Route-Wise Previous Rate Lookup */}
+              {routeRates.length > 0 && (
+                <div className="sm:col-span-2 rounded-xl bg-gradient-to-br from-amber-50/70 to-slate-50 border border-amber-200/70 p-3.5 space-y-2.5">
+                  <p className="text-xs font-bold text-[#0B1D3A] flex items-center gap-1.5">
+                    <History className="h-3.5 w-3.5 text-[#C89B3C]" />
+                    Previous freight rates for &ldquo;{destination}&rdquo;
+                    <span className="font-medium text-slate-500">
+                      — tap to apply
+                    </span>
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {routeRates.map((r) => (
+                      <button
+                        key={r.dispatch_id}
+                        type="button"
+                        onClick={() => {
+                          if (
+                            r.actual_transport_cost !== null &&
+                            r.actual_transport_cost !== undefined
+                          ) {
+                            setActualTransportCost(
+                              String(r.actual_transport_cost)
+                            );
+                            setFreightMargin(String(r.expected_margin || 0));
+                          } else {
+                            setActualTransportCost(String(r.customer_freight));
+                            setFreightMargin("0");
+                          }
+                          toast.info(
+                            `Applied previous rate from ${r.voucher_number}`
+                          );
+                        }}
+                        className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-left text-xs shadow-sm hover:border-[#C89B3C] hover:shadow transition cursor-pointer"
+                      >
+                        <span className="font-extrabold text-[#0B1D3A]">
+                          {formatINR(r.customer_freight)}
+                        </span>{" "}
+                        <span className="text-slate-500">
+                          ({r.vehicle_capacity} •{" "}
+                          {formatDisplayDate(r.dispatch_date)})
+                        </span>
+                        {financeVisible && r.actual_transport_cost !== null && (
+                          <span className="block text-[10px] text-emerald-700 font-semibold mt-0.5">
+                            Cost: {formatINR(r.actual_transport_cost)} • Margin:{" "}
+                            {formatINR(r.expected_margin)}
+                          </span>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               )}
-            </div>
+            </CardContent>
+          </Card>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="driverName">Driver Name *</Label>
-              <Input
-                id="driverName"
-                list="lf-drivers-list"
-                value={driverName}
-                onChange={(e) => handleSelectDriver(e.target.value)}
-                placeholder="e.g. Rajesh Kumar"
-              />
-              <datalist id="lf-drivers-list">
-                {drivers.map((d) => (
-                  <option key={d.id} value={d.full_name}>
-                    {d.mobile}
-                  </option>
-                ))}
-              </datalist>
-            </div>
+          {/* ---------- SECTION B: VEHICLE & DRIVER ---------- */}
+          <Card className="overflow-hidden">
+            <SectionHeader
+              step="2"
+              icon={Truck}
+              title="Vehicle & driver"
+              description="Selecting a saved lorry auto-fills its capacity, agency and regular driver."
+            />
+            <CardContent className="pt-5 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-5">
+              <Field
+                label="Vehicle registration number"
+                htmlFor="vehicleNumber"
+                required
+                className="sm:col-span-2"
+              >
+                <Input
+                  id="vehicleNumber"
+                  list="lf-vehicles-list"
+                  value={vehicleNumber}
+                  onChange={(e) =>
+                    handleSelectVehicle(e.target.value.toUpperCase())
+                  }
+                  placeholder="KL-07-AB-1234"
+                  className="font-bold uppercase tracking-wider text-base"
+                />
+                <datalist id="lf-vehicles-list">
+                  {vehicles.map((v) => (
+                    <option key={v.id} value={v.registration_number}>
+                      {v.capacity_label} — {v.vehicle_type}
+                    </option>
+                  ))}
+                </datalist>
+                {vehicles.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 pt-0.5">
+                    {vehicles.slice(0, 4).map((v) => (
+                      <QuickChip
+                        key={v.id}
+                        active={vehicleNumber === v.registration_number}
+                        onClick={() => handleSelectVehicle(v.registration_number)}
+                      >
+                        {v.registration_number}
+                      </QuickChip>
+                    ))}
+                  </div>
+                )}
+              </Field>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="driverMobile">Driver Mobile Number *</Label>
-              <Input
-                id="driverMobile"
-                type="tel"
-                inputMode="tel"
-                value={driverMobile}
-                onChange={(e) => setDriverMobile(e.target.value)}
-                placeholder="10-digit mobile (e.g. 9876543210)"
-              />
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+              <Field label="Driver name" htmlFor="driverName" required>
+                <Input
+                  id="driverName"
+                  list="lf-drivers-list"
+                  value={driverName}
+                  onChange={(e) => handleSelectDriver(e.target.value)}
+                  placeholder="e.g. Rajesh Kumar"
+                />
+                <datalist id="lf-drivers-list">
+                  {drivers.map((d) => (
+                    <option key={d.id} value={d.full_name}>
+                      {d.mobile}
+                    </option>
+                  ))}
+                </datalist>
+              </Field>
 
-      {/* ===================================================================
-          SECTION C: MATERIAL DETAILS (Multi-Product Lines)
-      =================================================================== */}
-      <Card>
-        <CardHeader className="pb-3 flex flex-row items-center justify-between">
-          <div>
-            <CardTitle>C. Material & Panel Load Particulars</CardTitle>
-            <CardDescription>
-              Add one or multiple engineered wood panel products loaded on this
-              truck.
-            </CardDescription>
-          </div>
-          <Button type="button" variant="outline" size="sm" onClick={addItemRow}>
-            <Plus className="h-4 w-4" />
-            Add Product
-          </Button>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {items.map((item, index) => (
-            <div
-              key={index}
-              className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-3"
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-extrabold uppercase text-[#0B1D3A]">
-                  Product Entry #{index + 1}
-                </span>
-                {items.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => removeItemRow(index)}
-                    className="text-xs font-semibold text-red-600 hover:underline flex items-center gap-1 cursor-pointer"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                    Remove
-                  </button>
+              <Field label="Driver mobile number" htmlFor="driverMobile" required>
+                <Input
+                  id="driverMobile"
+                  type="tel"
+                  inputMode="tel"
+                  value={driverMobile}
+                  onChange={(e) => setDriverMobile(e.target.value)}
+                  placeholder="10-digit mobile"
+                />
+              </Field>
+
+              <div className="sm:col-span-2 flex flex-col gap-1.5">
+                <Label>
+                  Vehicle capacity <span className="text-[#C89B3C]">*</span>
+                </Label>
+                <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 rounded-2xl bg-slate-100/80 p-1.5">
+                  {CAPACITY_PRESETS.map((cap) => (
+                    <button
+                      key={cap}
+                      type="button"
+                      onClick={() => setCapacityPreset(cap)}
+                      className={cn(
+                        "h-10 rounded-xl text-xs font-bold transition cursor-pointer",
+                        capacityPreset === cap
+                          ? "bg-[#0B1D3A] text-[#F2CF7D] shadow-md"
+                          : "text-slate-600 hover:bg-white hover:text-[#0B1D3A]"
+                      )}
+                    >
+                      {cap}
+                    </button>
+                  ))}
+                </div>
+                {capacityPreset === "Custom" && (
+                  <Input
+                    value={customCapacityLabel}
+                    onChange={(e) => setCustomCapacityLabel(e.target.value)}
+                    placeholder="Enter custom capacity (e.g. 22 MT)"
+                    className="mt-1.5"
+                  />
                 )}
               </div>
+            </CardContent>
+          </Card>
 
-              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-                <div className="sm:col-span-4 space-y-1">
-                  <Label>Product Category</Label>
-                  <Input
-                    list="lf-categories-list"
-                    value={item.product_category}
-                    onChange={(e) => {
-                      const cat = e.target.value;
-                      const prod = products.find(
-                        (p) => p.category.toLowerCase() === cat.toLowerCase()
-                      );
-                      updateItem(index, {
-                        product_category: cat,
-                        material_description:
-                          item.material_description || prod?.name || cat,
-                      });
-                    }}
-                    placeholder="Commercial Plywood"
-                  />
-                </div>
-
-                <div className="sm:col-span-4 space-y-1">
-                  <Label>Material Description</Label>
-                  <Input
-                    list="lf-products-list"
-                    value={item.material_description}
-                    onChange={(e) =>
-                      updateItem(index, { material_description: e.target.value })
-                    }
-                    placeholder="Commercial Plywood 12mm (8x4)"
-                  />
-                </div>
-
-                <div className="sm:col-span-2 space-y-1">
-                  <Label>Total Sheets</Label>
-                  <Input
-                    type="number"
-                    inputMode="numeric"
-                    min={0}
-                    placeholder="e.g. 1200"
-                    value={item.sheets === 0 ? "" : item.sheets}
-                    onChange={(e) =>
-                      updateItem(index, {
-                        sheets: Math.max(0, parseInt(e.target.value || "0", 10)),
-                      })
-                    }
-                  />
-                </div>
-
-                <div className="sm:col-span-2 space-y-1">
-                  <Label>Weight (MT)</Label>
-                  <Input
-                    type="number"
-                    inputMode="decimal"
-                    step="0.01"
-                    min={0}
-                    placeholder="e.g. 19"
-                    value={item.weight_mt === 0 ? "" : item.weight_mt}
-                    onChange={(e) =>
-                      updateItem(index, {
-                        weight_mt: Math.max(
-                          0,
-                          parseFloat(e.target.value || "0")
-                        ),
-                      })
-                    }
-                  />
-                </div>
-
-                <div className="sm:col-span-12 space-y-1">
-                  <Label>Line Packing / Bundle Remarks (Optional)</Label>
-                  <Input
-                    value={item.remarks || ""}
-                    onChange={(e) =>
-                      updateItem(index, { remarks: e.target.value })
-                    }
-                    placeholder="e.g. 20 strapped bundles, protective edge corners"
-                  />
-                </div>
-              </div>
-            </div>
-          ))}
-
-          <datalist id="lf-categories-list">
-            {uniqueCategories.map((cat) => (
-              <option key={cat} value={cat} />
-            ))}
-          </datalist>
-          <datalist id="lf-products-list">
-            {products.map((p) => (
-              <option key={p.id} value={p.name}>
-                {p.category}
-              </option>
-            ))}
-          </datalist>
-
-          {/* Aggregated Cargo Bar */}
-          <div className="rounded-xl bg-[#0B1D3A] text-white p-3.5 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-5">
-              <div>
-                <span className="text-[10px] uppercase text-slate-300 block">
-                  Total Sheets
-                </span>
-                <span className="text-base font-black">
-                  {formatNumberIN(totalSheets)} Sheets
-                </span>
-              </div>
-              <div>
-                <span className="text-[10px] uppercase text-slate-300 block">
-                  Total Loaded Weight
-                </span>
-                <span className="text-base font-black text-[#E3BC63]">
-                  {totalWeightMt} MT
-                </span>
-              </div>
-            </div>
-            <div className="text-xs text-slate-300">
-              Vehicle Capacity: <strong>{effectiveCapacityLabel}</strong>
-              {totalWeightMt > effectiveCapacityMt * 1.05 && (
-                <span className="ml-2 text-amber-300 font-bold">
-                  (Above rated capacity)
-                </span>
-              )}
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="dispatchRemarks">
-              Additional Dispatch / Transit Remarks
-            </Label>
-            <Input
-              id="dispatchRemarks"
-              value={remarks}
-              onChange={(e) => setRemarks(e.target.value)}
-              placeholder="Tarpaulin verification, weighbridge slip #, checkpost instructions..."
+          {/* ---------- SECTION C: MATERIAL ---------- */}
+          <Card className="overflow-hidden">
+            <SectionHeader
+              step="3"
+              icon={Package}
+              title="Material & panel load"
+              description="Add one or more engineered wood panel products loaded on this truck."
+              action={
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={addItemRow}
+                  className="shrink-0"
+                >
+                  <Plus className="h-4 w-4" />
+                  <span className="hidden sm:inline">Add product</span>
+                  <span className="sm:hidden">Add</span>
+                </Button>
+              }
             />
-          </div>
-        </CardContent>
-      </Card>
+            <CardContent className="pt-5 space-y-4">
+              {items.map((item, index) => (
+                <div
+                  key={index}
+                  className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4 space-y-4"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#0B1D3A]">
+                      <span className="h-6 w-6 rounded-lg bg-[#0B1D3A] text-[#E3BC63] text-[11px] font-black flex items-center justify-center">
+                        {index + 1}
+                      </span>
+                      Product entry
+                    </span>
+                    {items.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => removeItemRow(index)}
+                        className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-red-600 hover:bg-red-50 cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Remove
+                      </button>
+                    )}
+                  </div>
 
-      {/* ===================================================================
-          SECTION D: FREIGHT & MANUAL MARGIN -> AUTO CUSTOMER FREIGHT
-      =================================================================== */}
-      <Card className="border-2 border-[#0B1D3A]/20">
-        <CardHeader className="pb-3">
-          <CardTitle>D. Lorry Hire Freight &amp; Margin Entry</CardTitle>
-          <CardDescription>
-            Enter Actual Transport Cost and Freight Margin manually. Their total
-            automatically sets the Customer Freight printed on the Lorry Hire
-            Voucher (internal cost &amp; margin never appear on the voucher).
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-5">
-          {/* 1 & 2. Strictly Private Internal Transport Cost + Manual Freight Margin */}
-          <div className="rounded-2xl border-2 border-[#C89B3C]/60 bg-amber-50/40 p-4 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <ShieldAlert className="h-4 w-4 text-[#9A7120]" />
-                <span className="text-xs font-extrabold uppercase tracking-wider text-[#0B1D3A]">
-                  Private Internal Financial Entry
+                  <div className="grid grid-cols-2 sm:grid-cols-12 gap-x-3 gap-y-4">
+                    <Field
+                      label="Product category"
+                      className="col-span-2 sm:col-span-6"
+                    >
+                      <Input
+                        list="lf-categories-list"
+                        value={item.product_category}
+                        onChange={(e) => {
+                          const cat = e.target.value;
+                          const prod = products.find(
+                            (p) => p.category.toLowerCase() === cat.toLowerCase()
+                          );
+                          updateItem(index, {
+                            product_category: cat,
+                            material_description:
+                              item.material_description || prod?.name || cat,
+                          });
+                        }}
+                        placeholder="Commercial Plywood"
+                      />
+                    </Field>
+
+                    <Field
+                      label="Material description"
+                      className="col-span-2 sm:col-span-6"
+                    >
+                      <Input
+                        list="lf-products-list"
+                        value={item.material_description}
+                        onChange={(e) =>
+                          updateItem(index, {
+                            material_description: e.target.value,
+                          })
+                        }
+                        placeholder="Commercial Plywood 12mm (8x4)"
+                      />
+                    </Field>
+
+                    <Field
+                      label="Total sheets"
+                      className="col-span-1 sm:col-span-3"
+                    >
+                      <Input
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        placeholder="e.g. 1200"
+                        value={item.sheets === 0 ? "" : item.sheets}
+                        onChange={(e) =>
+                          updateItem(index, {
+                            sheets: Math.max(
+                              0,
+                              parseInt(e.target.value || "0", 10)
+                            ),
+                          })
+                        }
+                      />
+                    </Field>
+
+                    <Field
+                      label="Weight (MT)"
+                      className="col-span-1 sm:col-span-3"
+                    >
+                      <Input
+                        type="number"
+                        inputMode="decimal"
+                        step="0.01"
+                        min={0}
+                        placeholder="e.g. 19"
+                        value={item.weight_mt === 0 ? "" : item.weight_mt}
+                        onChange={(e) =>
+                          updateItem(index, {
+                            weight_mt: Math.max(
+                              0,
+                              parseFloat(e.target.value || "0")
+                            ),
+                          })
+                        }
+                      />
+                    </Field>
+
+                    <Field
+                      label="Packing / bundle remarks"
+                      className="col-span-2 sm:col-span-6"
+                    >
+                      <Input
+                        value={item.remarks || ""}
+                        onChange={(e) =>
+                          updateItem(index, { remarks: e.target.value })
+                        }
+                        placeholder="e.g. 20 strapped bundles, edge corners"
+                      />
+                    </Field>
+                  </div>
+                </div>
+              ))}
+
+              <datalist id="lf-categories-list">
+                {uniqueCategories.map((cat) => (
+                  <option key={cat} value={cat} />
+                ))}
+              </datalist>
+              <datalist id="lf-products-list">
+                {products.map((p) => (
+                  <option key={p.id} value={p.name}>
+                    {p.category}
+                  </option>
+                ))}
+              </datalist>
+
+              {/* Aggregated Cargo Bar */}
+              <div className="rounded-2xl lf-hero text-white p-4 space-y-3">
+                <div className="grid grid-cols-3 gap-3">
+                  <div>
+                    <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-300">
+                      Total sheets
+                    </span>
+                    <span className="block text-lg sm:text-xl font-black mt-0.5">
+                      {formatNumberIN(totalSheets)}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-300">
+                      Loaded weight
+                    </span>
+                    <span className="block text-lg sm:text-xl font-black text-[#F2CF7D] mt-0.5">
+                      {totalWeightMt} MT
+                    </span>
+                  </div>
+                  <div>
+                    <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-300">
+                      Capacity
+                    </span>
+                    <span className="block text-lg sm:text-xl font-black mt-0.5">
+                      {effectiveCapacityLabel}
+                    </span>
+                  </div>
+                </div>
+                <div className="space-y-1">
+                  <div className="h-2 rounded-full bg-white/15 overflow-hidden">
+                    <div
+                      className={cn(
+                        "h-full rounded-full transition-all duration-300",
+                        overCapacity ? "bg-amber-400" : "bg-[#E3BC63]"
+                      )}
+                      style={{ width: `${capacityPct}%` }}
+                    />
+                  </div>
+                  <p className="text-[11px] text-slate-300">
+                    {capacityPct}% of rated capacity used
+                    {overCapacity && (
+                      <span className="ml-2 text-amber-300 font-bold">
+                        • Above rated capacity
+                      </span>
+                    )}
+                  </p>
+                </div>
+              </div>
+
+              <Field
+                label="Additional dispatch / transit remarks"
+                htmlFor="dispatchRemarks"
+              >
+                <Input
+                  id="dispatchRemarks"
+                  value={remarks}
+                  onChange={(e) => setRemarks(e.target.value)}
+                  placeholder="Tarpaulin check, weighbridge slip #, checkpost instructions..."
+                />
+              </Field>
+            </CardContent>
+          </Card>
+
+          {/* ---------- SECTION D: FREIGHT ---------- */}
+          <Card className="overflow-hidden border-[#0B1D3A]/15">
+            <SectionHeader
+              step="4"
+              icon={Wallet}
+              title="Lorry hire freight & margin"
+              description="Enter actual cost and margin manually — their total becomes the Customer Freight printed on the voucher."
+            />
+            <CardContent className="pt-5 space-y-5">
+              {/* Private internal entry */}
+              <div className="rounded-2xl border border-[#C89B3C]/50 bg-gradient-to-br from-amber-50/70 to-white p-4 sm:p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <ShieldAlert className="h-4 w-4 text-[#9A7120]" />
+                    <span className="text-xs font-extrabold uppercase tracking-wider text-[#0B1D3A]">
+                      Private internal entry
+                    </span>
+                  </div>
+                  <Badge variant="gold">Never printed on customer voucher</Badge>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-5">
+                  <Field
+                    label="Actual transport cost"
+                    htmlFor="actualTransportCost"
+                    required
+                    hint="Amount payable to the agency / driver"
+                  >
+                    <MoneyInput
+                      id="actualTransportCost"
+                      value={actualTransportCost}
+                      onChange={setActualTransportCost}
+                      placeholder="e.g. 52000"
+                    />
+                  </Field>
+
+                  <Field
+                    label="Freight margin"
+                    htmlFor="freightMargin"
+                    hint="Your margin — entered manually"
+                  >
+                    <MoneyInput
+                      id="freightMargin"
+                      value={freightMargin}
+                      onChange={setFreightMargin}
+                      placeholder="e.g. 2000"
+                    />
+                  </Field>
+                </div>
+
+                <div className="flex items-start gap-2 text-[11px] leading-relaxed text-slate-600 bg-white/80 rounded-xl p-3 border border-slate-200/80">
+                  <AlertCircle className="h-4 w-4 text-[#C89B3C] shrink-0 mt-px" />
+                  <span>
+                    Margin is recorded as{" "}
+                    <strong>Pending Collection (₹0 collected)</strong>. Cash or
+                    bank settlements are recorded separately in{" "}
+                    <strong>Collections</strong> and are never auto-marked as
+                    collected.
+                  </span>
+                </div>
+              </div>
+
+              {/* Customer-facing total */}
+              <div className="rounded-2xl lf-hero text-white p-5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#E3BC63]">
+                    Customer freight — printed on voucher
+                  </span>
+                  <Badge className="bg-white/15 text-white border border-white/20">
+                    Customer-facing total
+                  </Badge>
+                </div>
+                <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
+                  <span className="text-3xl sm:text-4xl font-black text-[#F2CF7D] tracking-tight">
+                    {formatINR(numericCustomerFreight)}
+                  </span>
+                  <span className="text-xs text-slate-300 font-medium pb-1">
+                    {formatINR(numericActualCost)} cost +{" "}
+                    {formatINR(numericFreightMargin)} margin
+                  </span>
+                </div>
+                <p className="text-xs text-slate-300 border-t border-white/15 pt-2.5">
+                  In words:{" "}
+                  <strong className="text-white">
+                    {amountToIndianWords(numericCustomerFreight)}
+                  </strong>
+                </p>
+              </div>
+
+              {editingDispatch && (
+                <Field
+                  label="Voucher revision note"
+                  htmlFor="changeNote"
+                  hint="Previous issued voucher is preserved in version history"
+                >
+                  <Input
+                    id="changeNote"
+                    value={changeNote}
+                    onChange={(e) => setChangeNote(e.target.value)}
+                    placeholder="Reason for updating issued dispatch / voucher..."
+                  />
+                </Field>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* ---------- ACTIONS ---------- */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <Button
+              type="button"
+              variant="outline"
+              size="xl"
+              disabled={submitting}
+              onClick={() => handleSave(false)}
+            >
+              <Save className="h-5 w-5" />
+              Save as Draft
+            </Button>
+
+            <Button
+              type="button"
+              variant="gold"
+              size="xl"
+              disabled={submitting}
+              onClick={() => handleSave(true)}
+            >
+              <FileText className="h-5 w-5" />
+              {editingDispatch
+                ? "Update & Issue New Voucher Version"
+                : "Save & Generate Lorry Hire Voucher PDF"}
+            </Button>
+          </div>
+        </div>
+
+        {/* =============== LIVE SUMMARY (DESKTOP) =============== */}
+        <aside className="hidden lg:block">
+          <div className="sticky top-20">
+            <Card className="overflow-hidden">
+              <div className="lf-hero text-white px-5 py-4">
+                <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#E3BC63]">
+                  Live summary
                 </span>
+                <p className="text-lg font-extrabold mt-0.5">Booking overview</p>
               </div>
-              <Badge variant="gold">Never Printed on Customer Voucher</Badge>
-            </div>
+              <CardContent className="pt-5 space-y-4">
+                <SummaryRow label="Route">
+                  <span className="font-bold text-[#0B1D3A]">
+                    {loadingLocation || "—"}
+                  </span>
+                  <ArrowRight className="inline h-3.5 w-3.5 mx-1.5 text-[#C89B3C]" />
+                  <span className="font-bold text-[#0B1D3A]">
+                    {destination || "—"}
+                  </span>
+                </SummaryRow>
+                <SummaryRow label="Customer">
+                  <span className="font-semibold text-slate-800">
+                    {customerName || "—"}
+                  </span>
+                </SummaryRow>
+                <SummaryRow label="Lorry">
+                  <span className="font-bold tracking-wider text-slate-900">
+                    {vehicleNumber || "—"}
+                  </span>
+                  <span className="text-slate-500"> • {effectiveCapacityLabel}</span>
+                </SummaryRow>
+                <SummaryRow label="Driver">
+                  <span className="font-semibold text-slate-800">
+                    {driverName || "—"}
+                  </span>
+                  {driverMobile && (
+                    <span className="text-slate-500"> • {driverMobile}</span>
+                  )}
+                </SummaryRow>
+                <SummaryRow label="Load">
+                  <span className="font-semibold text-slate-800">
+                    {formatNumberIN(totalSheets)} sheets • {totalWeightMt} MT
+                  </span>
+                  <div className="mt-1.5 h-1.5 rounded-full bg-slate-200 overflow-hidden">
+                    <div
+                      className={cn(
+                        "h-full rounded-full",
+                        overCapacity ? "bg-amber-500" : "bg-[#C89B3C]"
+                      )}
+                      style={{ width: `${capacityPct}%` }}
+                    />
+                  </div>
+                </SummaryRow>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="actualTransportCost">
-                  1. Actual Transport Cost (Payable to Agency/Driver) *
-                </Label>
-                <Input
-                  id="actualTransportCost"
-                  type="number"
-                  inputMode="numeric"
-                  min={0}
-                  value={actualTransportCost}
-                  onChange={(e) => setActualTransportCost(e.target.value)}
-                  className="font-bold h-12"
-                  placeholder="e.g. 52000"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="freightMargin">
-                  2. Freight Margin (Manual Entry)
-                </Label>
-                <Input
-                  id="freightMargin"
-                  type="number"
-                  inputMode="numeric"
-                  min={0}
-                  value={freightMargin}
-                  onChange={(e) => setFreightMargin(e.target.value)}
-                  className="font-bold h-12"
-                  placeholder="e.g. 2000"
-                />
-              </div>
-            </div>
-
-            <div className="flex items-start gap-2 text-[11px] text-slate-600 bg-white/80 rounded-xl p-2.5 border border-slate-200/80">
-              <AlertCircle className="h-4 w-4 text-[#C89B3C] shrink-0 mt-0.5" />
-              <span>
-                Entered margin is recorded with status{" "}
-                <strong>Pending Collection (₹0 collected)</strong>. Actual cash
-                or bank settlements are recorded separately in{" "}
-                <strong>Collections</strong> and are never auto-marked collected.
-              </span>
-            </div>
+                <div className="rounded-xl bg-slate-50 border border-slate-200 p-4">
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                    Customer freight
+                  </span>
+                  <span className="block text-2xl font-black text-[#0B1D3A] mt-0.5">
+                    {formatINR(numericCustomerFreight)}
+                  </span>
+                </div>
+              </CardContent>
+            </Card>
           </div>
-
-          {/* 3. Customer-Facing Total (Actual Transport Cost + Freight Margin) */}
-          <div className="rounded-xl border-2 border-[#0B1D3A] bg-white p-4 space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <Label className="text-[#0B1D3A] font-bold">
-                3. Customer Freight (INR — Printed on Lorry Hire Voucher)
-              </Label>
-              <Badge variant="default">Customer-Facing Total</Badge>
-            </div>
-
-            <div className="rounded-xl bg-[#0B1D3A] text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-              <span className="text-2xl font-black text-[#E3BC63]">
-                {formatINR(numericCustomerFreight)}
-              </span>
-              <span className="text-xs text-slate-300 font-medium">
-                {formatINR(numericActualCost)} (Actual Cost) +{" "}
-                {formatINR(numericFreightMargin)} (Margin)
-              </span>
-            </div>
-
-            <p className="text-xs text-slate-600">
-              In Words:{" "}
-              <strong className="text-[#0B1D3A]">
-                {amountToIndianWords(numericCustomerFreight)}
-              </strong>
-            </p>
-          </div>
-
-          {editingDispatch && (
-            <div className="space-y-1.5">
-              <Label htmlFor="changeNote">
-                Voucher Revision Note (Preserves previous issued voucher in
-                version history)
-              </Label>
-              <Input
-                id="changeNote"
-                value={changeNote}
-                onChange={(e) => setChangeNote(e.target.value)}
-                placeholder="Reason for updating issued dispatch/voucher..."
-              />
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Large Mobile-Friendly Action Buttons */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-        <Button
-          type="button"
-          variant="outline"
-          size="xl"
-          disabled={submitting}
-          onClick={() => handleSave(false)}
-        >
-          <Save className="h-5 w-5" />
-          Save as Draft
-        </Button>
-
-        <Button
-          type="button"
-          variant="gold"
-          size="xl"
-          disabled={submitting}
-          onClick={() => handleSave(true)}
-        >
-          <FileText className="h-5 w-5" />
-          {editingDispatch
-            ? "Update & Issue New Voucher Version"
-            : "Save & Generate Lorry Hire Voucher PDF"}
-        </Button>
+        </aside>
       </div>
 
       {/* Immediate Voucher Preview & Print / WhatsApp Share Modal */}
