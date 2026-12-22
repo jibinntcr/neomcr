@@ -177,17 +177,19 @@ export default function MoreMenuPage() {
             Active User: <strong>{currentUser?.full_name}</strong> (
             {currentUser ? getRoleLabel(currentUser.role) : ""}) • Mode:{" "}
             <strong>
-              {dataMode === "supabase"
+              {dataMode === "postgres"
+                ? "Neon Serverless PostgreSQL (Cloud Production + pg_trgm Search)"
+                : dataMode === "supabase"
                 ? "Supabase PostgreSQL (Production)"
-                : "Local Demonstration Mode (Isolated Sandbox)"}
+                : "Local Workspace Mode (Isolated Sandbox)"}
             </strong>
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          {dataMode === "demo" && (
+          {dataMode !== "supabase" && employees.length > 0 && (
             <div className="space-y-2">
               <p className="text-xs font-bold uppercase text-slate-500">
-                Switch Demo Role to Verify RBAC Financial Privacy
+                Active Operator Profiles ({employees.length})
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {employees.map((emp) => (

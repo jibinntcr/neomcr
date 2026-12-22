@@ -22,6 +22,7 @@ import {
   buildWhatsAppVoucherMessage,
   sanitizeVoucherForCustomer,
 } from "@/lib/voucher-pdf";
+import { runGlobalOmnisearch, searchVouchersBM25 } from "@/lib/search-engine";
 import type { Profile, VoucherRecord } from "@/types/fleet";
 
 class MemoryStorage {
@@ -403,5 +404,36 @@ describe("LORRYFLEET — Clean Production State & End-to-End Verification Suite"
 
     setSimulatedOffline(false);
     expect(await syncOfflineQueue(operatorActor)).toBe(1);
+
+    // Verify BM25 + Fuzzy Typo-Tolerant Search & Unhyphenated Vehicle Plate Search
+    const searchData = await fetchAllFleetData(adminActor);
+    const exactPlateHit = searchVouchersBM25({
+      vouchers: searchData.vouchers.filter((v) => v.is_latest),
+      query: "kl07cd9988", // unhyphenated plate matching KL-07-CD-9988
+    });
+    expect(exactPlateHit.hits.length).toBe(1);
+    expect(exactPlateHit.hits[0].voucher.vehicle_number).toBe("KL-07-CD-9988");
+
+    const fuzzyCityHit = searchVouchersBM25({
+      vouchers: searchData.vouchers.filter((v) => v.is_latest),
+      query: "bengalru", // typo for Bengaluru
+    });
+    expect(fuzzyCityHit.hits.length).toBe(1);
+    expect(fuzzyCityHit.hits[0].voucher.destination).toContain("Bengaluru");
+
+    const omniHits = runGlobalOmnisearch({
+      query: "deccan",
+      vouchers: searchData.vouchers,
+      dispatches: searchData.dispatches,
+      settlements: searchData.settlements,
+      customers: searchData.customers,
+      vehicles: searchData.vehicles,
+      drivers: searchData.drivers,
+      agencies: searchData.agencies,
+      locations: searchData.locations,
+      products: searchData.products,
+      financeAllowed: true,
+    });
+    expect(omniHits.length).toBeGreaterThan(0);
   });
 });

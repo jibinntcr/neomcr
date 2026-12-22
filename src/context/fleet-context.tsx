@@ -84,7 +84,7 @@ interface FleetContextValue {
 const FleetContext = createContext<FleetContextValue | null>(null);
 
 export function FleetProvider({ children }: { children: React.ReactNode }) {
-  const dataMode = getActiveDataMode();
+  const [dataMode, setDataMode] = useState<DataMode>(getActiveDataMode());
   const [loading, setLoading] = useState(true);
   const [currentUser, setCurrentUser] = useState<Profile | null>(null);
   const [isOffline, setIsOffline] = useState(false);
@@ -120,6 +120,9 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     const all = await fetchAllFleetData(user);
+    if (all.dataMode) {
+      setDataMode(all.dataMode);
+    }
     setDispatches(all.dispatches);
     setVouchers(all.vouchers);
     setSettlements(all.settlements);
@@ -132,6 +135,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
     setLocations(all.locations);
     setProducts(all.products);
     setEmployees(all.employees);
+    return all;
   }, []);
 
   const resolveSession = useCallback(async () => {
@@ -173,22 +177,36 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
         setCurrentUser(userProfile);
         await loadDataForUser(userProfile);
       } else {
-        // Local Demo Mode
+        // Cloud PostgreSQL (/api/fleet) or Local Workspace Mode
         const loggedOut =
           typeof window !== "undefined" &&
           window.localStorage.getItem(DEMO_LOGGED_OUT_KEY) === "true";
         const db = loadDemoDb();
-        setEmployees(db.profiles);
+        const activeId = getDemoActiveProfileId();
+        const fallbackUser =
+          db.profiles.find((p) => p.id === activeId) || db.profiles[0];
+
         if (loggedOut) {
+          // Probe backend mode & employees list even while signed out
+          const probe = await fetchAllFleetData(fallbackUser);
+          if (probe.dataMode) setDataMode(probe.dataMode);
+          setEmployees(probe.employees.length > 0 ? probe.employees : db.profiles);
           setCurrentUser(null);
           setLoading(false);
           return;
         }
-        const activeId = getDemoActiveProfileId();
-        const found =
-          db.profiles.find((p) => p.id === activeId) || db.profiles[0];
-        setCurrentUser(found);
-        await loadDataForUser(found);
+
+        const loaded = await loadDataForUser(fallbackUser);
+        const empList =
+          loaded && loaded.employees.length > 0
+            ? loaded.employees
+            : db.profiles;
+        const resolvedProfile =
+          empList.find((p) => p.id === activeId) || empList[0] || fallbackUser;
+        setCurrentUser(resolvedProfile);
+        if (resolvedProfile.role !== fallbackUser.role) {
+          await loadDataForUser(resolvedProfile);
+        }
       }
     } finally {
       syncNetworkIndicators();
@@ -275,19 +293,19 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      // Demo mode sign-in by email match
-      const db = loadDemoDb();
+      // Cloud Postgres or Local Workspace sign-in by email match
+      const pool = employees.length > 0 ? employees : loadDemoDb().profiles;
       const matched =
-        db.profiles.find(
+        pool.find(
           (p) => p.email.toLowerCase() === email.trim().toLowerCase()
-        ) || db.profiles[0];
+        ) || pool[0];
       if (typeof window !== "undefined") {
         window.localStorage.setItem(DEMO_LOGGED_OUT_KEY, "false");
       }
       setDemoActiveProfileId(matched.id);
       await resolveSession();
     },
-    [dataMode, resolveSession]
+    [dataMode, employees, resolveSession]
   );
 
   const signUp = useCallback(
@@ -336,18 +354,18 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
 
   const switchDemoProfile = useCallback(
     (profileId: string) => {
-      if (dataMode !== "demo") return;
+      if (dataMode === "supabase") return;
       if (typeof window !== "undefined") {
         window.localStorage.setItem(DEMO_LOGGED_OUT_KEY, "false");
       }
       setDemoActiveProfileId(profileId);
-      const db = loadDemoDb();
-      const target = db.profiles.find((p) => p.id === profileId);
+      const pool = employees.length > 0 ? employees : loadDemoDb().profiles;
+      const target = pool.find((p) => p.id === profileId);
       if (target) {
         toast.success(`Switched active role to ${target.full_name} (${target.role})`);
       }
     },
-    [dataMode]
+    [dataMode, employees]
   );
 
   const toggleSimulatedOffline = useCallback(

@@ -18,6 +18,7 @@ import {
   Plus,
   PlusCircle,
   RefreshCw,
+  Search,
   Shield,
   User,
   Wifi,
@@ -27,6 +28,7 @@ import { useFleet } from "@/context/fleet-context";
 import { canViewInternalFinancials, getRoleLabel } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { LoginScreen } from "@/components/auth/login-screen";
+import { GlobalSearchModal } from "@/components/search/global-search-modal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
@@ -63,6 +65,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   } = useFleet();
 
   const [collapsed, setCollapsed] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
 
   if (loading) {
     return (
@@ -153,13 +156,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         {!collapsed && (
           <div className="px-4 py-3 border-b border-white/10">
-            {dataMode === "demo" ? (
+            {dataMode === "postgres" ? (
+              <div className="rounded-xl bg-emerald-500/15 border border-emerald-400/30 px-3 py-2">
+                <p className="text-[11px] font-bold text-emerald-300 uppercase tracking-wider">
+                  Neon PostgreSQL Live
+                </p>
+                <p className="text-[11px] text-slate-300 mt-0.5">
+                  Cloud DB + pg_trgm / BM25 Search
+                </p>
+              </div>
+            ) : dataMode === "demo" ? (
               <div className="rounded-xl bg-[#C89B3C]/15 border border-[#C89B3C]/40 px-3 py-2">
                 <p className="text-[11px] font-bold text-[#E3BC63] uppercase tracking-wider">
                   Local Storage Mode
                 </p>
                 <p className="text-[11px] text-slate-300 mt-0.5">
-                  Isolated from Supabase cloud
+                  Offline browser sandbox
                 </p>
               </div>
             ) : (
@@ -258,13 +270,30 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
                 LORRYFLEET • Interstate Fleet Console
               </span>
-              {dataMode === "demo" && (
-                <Badge variant="gold">Local Workspace</Badge>
+              {dataMode === "postgres" ? (
+                <Badge variant="success">PostgreSQL Cloud Live</Badge>
+              ) : (
+                dataMode === "demo" && (
+                  <Badge variant="gold">Local Workspace</Badge>
+                )
               )}
             </div>
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {/* Global BM25 + Fuzzy Omnisearch Trigger (⌘K) */}
+            <button
+              type="button"
+              onClick={() => setSearchOpen(true)}
+              aria-label="Open Global Search"
+              className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 hover:bg-slate-200/80 border border-slate-200/90 px-2.5 sm:px-3 py-1 text-[11px] font-semibold text-slate-700 transition cursor-pointer"
+            >
+              <Search className="h-3.5 w-3.5 text-[#0B1D3A]" />
+              <span className="hidden sm:inline">Search</span>
+              <kbd className="hidden lg:inline rounded bg-white px-1.5 py-0.2 text-[10px] font-bold text-slate-500 border border-slate-200">
+                ⌘K
+              </kbd>
+            </button>
             {/* Compact Online / Offline Pill */}
             <button
               type="button"
@@ -488,6 +517,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           </nav>
         </div>
+
+        <GlobalSearchModal open={searchOpen} onOpenChange={setSearchOpen} />
       </div>
     </div>
   );

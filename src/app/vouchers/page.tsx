@@ -13,6 +13,7 @@ import {
   MessageCircle,
   Printer,
   Search,
+  Sparkles,
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -22,13 +23,16 @@ import {
   formatDisplayDate,
   formatINR,
   formatNumberIN,
+  getTodayISO,
 } from "@/lib/format";
 import { updateVoucherStatus } from "@/lib/repository";
+import { searchVouchersBM25 } from "@/lib/search-engine";
 import {
   downloadVoucherPdf,
   printVoucherPdf,
   shareVoucherViaWhatsApp,
 } from "@/lib/voucher-pdf";
+import { HighlightText } from "@/components/search/highlight-text";
 import { VoucherPreviewModal } from "@/components/vouchers/voucher-preview-modal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -80,7 +84,7 @@ function VouchersScreenContent() {
   const searchParams = useSearchParams();
   const initialQuery = searchParams.get("q") || "";
 
-  const { currentUser, vouchers, refreshData } = useFleet();
+  const { dataMode, currentUser, vouchers, refreshData } = useFleet();
   const [searchQuery, setSearchQuery] = useState(initialQuery);
   const [dateFilter, setDateFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState<"ALL" | VoucherStatus>("ALL");
@@ -107,23 +111,19 @@ function VouchersScreenContent() {
     return map;
   }, [vouchers]);
 
-  const latestVouchers = useMemo(() => {
-    return vouchers.filter((v) => v.is_latest);
-  }, [vouchers]);
+  const latestVouchers = useMemo(
+    () => vouchers.filter((v) => v.is_latest),
+    [vouchers]
+  );
 
-  const filteredVouchers = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return latestVouchers.filter((v) => {
-      if (statusFilter !== "ALL" && v.status !== statusFilter) return false;
-      if (dateFilter && v.voucher_date !== dateFilter) return false;
-      if (!q) return true;
-      return (
-        v.voucher_number.toLowerCase().includes(q) ||
-        v.vehicle_number.toLowerCase().includes(q) ||
-        v.customer_name.toLowerCase().includes(q) ||
-        v.destination.toLowerCase().includes(q) ||
-        v.driver_name.toLowerCase().includes(q)
-      );
+  // BM25 Okapi + Levenshtein Fuzzy + Compact Plate Search Engine
+  const searchResult = useMemo(() => {
+    return searchVouchersBM25({
+      vouchers: latestVouchers,
+      query: searchQuery,
+      statusFilter,
+      dateFrom: dateFilter || undefined,
+      dateTo: dateFilter || undefined,
     });
   }, [dateFilter, latestVouchers, searchQuery, statusFilter]);
 
@@ -200,6 +200,10 @@ function VouchersScreenContent() {
     ? versionsByVoucherNumber.get(historyVoucherNumber) || []
     : [];
 
+  const hasFilters = Boolean(
+    searchQuery.trim() || dateFilter || statusFilter !== "ALL"
+  );
+
   return (
     <div className="space-y-5">
       {/* Header */}
@@ -212,13 +216,13 @@ function VouchersScreenContent() {
             Lorry Hire Voucher Ledger
           </h1>
           <p className="text-xs sm:text-sm text-slate-300 mt-0.5">
-            Search, preview, reprint, download, WhatsApp-share, or inspect
-            immutable voucher version history.
+            Instant BM25 &amp; fuzzy search across voucher #, vehicle plates,
+            customers, routes, and immutable version history.
           </p>
         </div>
       </div>
 
-      {/* Search & Date/Status Filters */}
+      {/* Upgraded BM25 + Fuzzy Trigram Search & Filter Bar */}
       <Card>
         <CardContent className="p-4 space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
@@ -227,18 +231,42 @@ function VouchersScreenContent() {
               <Input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search by voucher #, vehicle # (KL-07-AB-1234), or customer..."
-                className="pl-10"
+                placeholder="Search voucher #, plate (kl07ab1234), customer, city, driver..."
+                className="pl-10 pr-9"
               />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  aria-label="Clear search query"
+                  className="absolute right-3 top-3.5 text-slate-400 hover:text-slate-700 cursor-pointer"
+                >
+                  <XCircle className="h-5 w-5" />
+                </button>
+              )}
             </div>
 
-            <div className="sm:col-span-3">
+            <div className="sm:col-span-3 flex items-center gap-1.5">
               <Input
                 type="date"
                 aria-label="Filter by voucher date"
                 value={dateFilter}
                 onChange={(e) => setDateFilter(e.target.value)}
+                className="flex-1"
               />
+              <Button
+                type="button"
+                variant={dateFilter === getTodayISO() ? "default" : "outline"}
+                size="sm"
+                className="h-12 px-2.5 shrink-0"
+                onClick={() =>
+                  setDateFilter((prev) =>
+                    prev === getTodayISO() ? "" : getTodayISO()
+                  )
+                }
+              >
+                Today
+              </Button>
             </div>
 
             <div className="sm:col-span-3 flex items-center gap-2">
@@ -257,11 +285,11 @@ function VouchersScreenContent() {
                 ))}
               </select>
 
-              {(searchQuery || dateFilter || statusFilter !== "ALL") && (
+              {hasFilters && (
                 <Button
                   variant="ghost"
                   size="icon"
-                  title="Clear filters"
+                  title="Reset all filters"
                   onClick={() => {
                     setSearchQuery("");
                     setDateFilter("");
@@ -273,19 +301,40 @@ function VouchersScreenContent() {
               )}
             </div>
           </div>
+
+          {/* Search Engine Telemetry & Operator Hints */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-slate-500 border-t border-slate-100">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-[#0B1D3A]">
+              <Sparkles className="h-3.5 w-3.5 text-[#C89B3C]" />
+              {dataMode === "postgres"
+                ? "PostgreSQL pg_trgm + BM25 Fuzzy Index"
+                : "BM25 + Fuzzy Typo-Tolerant Index"}
+              <span className="font-normal text-slate-500">
+                • {searchResult.hits.length} result(s)
+                {searchQuery.trim() ? ` (${searchResult.elapsedMs} ms)` : ""}
+              </span>
+            </span>
+            <span className="text-slate-400">
+              Supports unhyphenated plates (<code>kl07ab1234</code>), typos (
+              <code>hydrabad</code>), and filters (<code>min:40000</code>,{" "}
+              <code>route:pune</code>)
+            </span>
+          </div>
         </CardContent>
       </Card>
 
-      {/* Voucher Cards / Responsive Table */}
+      {/* Voucher Results */}
       <div className="space-y-3">
-        {filteredVouchers.length === 0 ? (
+        {searchResult.hits.length === 0 ? (
           <Card>
             <CardContent className="p-8 text-center text-sm text-slate-500">
-              No Lorry Hire Vouchers matched your search criteria.
+              {latestVouchers.length === 0
+                ? "No Lorry Hire Vouchers generated yet. Book a dispatch to issue your first voucher."
+                : "No Lorry Hire Vouchers matched your search query or date filter."}
             </CardContent>
           </Card>
         ) : (
-          filteredVouchers.map((v) => {
+          searchResult.hits.map(({ voucher: v, matchedFields }) => {
             const allVersions =
               versionsByVoucherNumber.get(v.voucher_number) || [v];
             return (
@@ -298,13 +347,25 @@ function VouchersScreenContent() {
                     {/* Left Info */}
                     <div className="space-y-1.5 min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-base font-black text-[#0B1D3A]">
-                          {v.voucher_number}
-                        </span>
+                        <HighlightText
+                          text={v.voucher_number}
+                          query={searchResult.parsed.freeText}
+                          className="text-base font-black text-[#0B1D3A]"
+                        />
                         <Badge variant={statusBadgeVariant(v.status)}>
                           {v.status}
                         </Badge>
-                        <Badge variant="neutral">{v.vehicle_number}</Badge>
+                        <Badge variant="neutral">
+                          <HighlightText
+                            text={v.vehicle_number}
+                            query={searchResult.parsed.freeText}
+                          />
+                        </Badge>
+                        {matchedFields.length > 0 && (
+                          <Badge variant="gold" className="text-[10px]">
+                            Matched: {matchedFields.join(", ")}
+                          </Badge>
+                        )}
                         {allVersions.length > 1 && (
                           <button
                             type="button"
@@ -320,12 +381,22 @@ function VouchersScreenContent() {
                       </div>
 
                       <p className="text-sm font-bold text-slate-900">
-                        {v.customer_name}{" "}
+                        <HighlightText
+                          text={v.customer_name}
+                          query={searchResult.parsed.freeText}
+                        />{" "}
                         <span className="text-slate-400 font-normal">•</span>{" "}
                         <span className="text-xs font-medium text-slate-600">
-                          {v.loading_location} →{" "}
+                          <HighlightText
+                            text={v.loading_location}
+                            query={searchResult.parsed.freeText}
+                          />{" "}
+                          →{" "}
                           <strong className="text-[#0B1D3A]">
-                            {v.destination}
+                            <HighlightText
+                              text={v.destination}
+                              query={searchResult.parsed.freeText}
+                            />
                           </strong>
                         </span>
                       </p>
@@ -335,9 +406,22 @@ function VouchersScreenContent() {
                         <strong className="text-slate-700">
                           {formatDisplayDate(v.voucher_date)}
                         </strong>{" "}
-                        • Driver: {v.driver_name} ({v.driver_mobile}) •{" "}
-                        {v.material_description} (
-                        {formatNumberIN(v.total_sheets)} sheets,{" "}
+                        • Driver:{" "}
+                        <HighlightText
+                          text={v.driver_name}
+                          query={searchResult.parsed.freeText}
+                        />{" "}
+                        (
+                        <HighlightText
+                          text={v.driver_mobile}
+                          query={searchResult.parsed.freeText}
+                        />
+                        ) •{" "}
+                        <HighlightText
+                          text={v.material_description}
+                          query={searchResult.parsed.freeText}
+                        />{" "}
+                        ({formatNumberIN(v.total_sheets)} sheets,{" "}
                         {v.total_weight_mt} MT)
                       </p>
                     </div>

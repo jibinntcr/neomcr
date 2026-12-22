@@ -102,7 +102,12 @@ export function LoginScreen() {
           </div>
 
           <div className="flex items-center gap-2 pt-1">
-            {dataMode === "supabase" ? (
+            {dataMode === "postgres" ? (
+              <Badge variant="success">
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                Production Cloud: Neon PostgreSQL + pg_trgm Search Connected
+              </Badge>
+            ) : dataMode === "supabase" ? (
               <Badge variant="success">
                 <CheckCircle2 className="h-3.5 w-3.5" />
                 Production Mode: Supabase PostgreSQL Connected
@@ -110,7 +115,7 @@ export function LoginScreen() {
             ) : (
               <Badge className="bg-[#C89B3C] text-[#0B1D3A] font-bold">
                 <Building2 className="h-3.5 w-3.5" />
-                Local Demonstration Mode (Isolated Sandbox)
+                Local Workspace Mode
               </Badge>
             )}
           </div>

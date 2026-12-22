@@ -279,7 +279,14 @@ function buildCustomerSafeVoucher(params: {
 // REPOSITORY QUERIES & OPERATIONS
 // ============================================================================
 
+let detectedCloudPostgres = false;
+
+export function isCloudPostgresActive(): boolean {
+  return detectedCloudPostgres;
+}
+
 export async function fetchAllFleetData(actor: Profile): Promise<{
+  dataMode?: "postgres" | "supabase" | "demo";
   dispatches: DispatchRecord[];
   vouchers: VoucherRecord[];
   settlements: FreightSettlement[];
@@ -293,6 +300,39 @@ export async function fetchAllFleetData(actor: Profile): Promise<{
   products: Product[];
   employees: Profile[];
 }> {
+  // 1. Try Managed Cloud PostgreSQL API (/api/fleet -> Neon PostgreSQL lorryfleet-db) when running in browser
+  if (typeof window !== "undefined" && typeof window.fetch === "function") {
+    try {
+      const res = await window.fetch(
+        `/api/fleet?role=${encodeURIComponent(actor.role)}`,
+        { cache: "no-store" }
+      );
+      if (res.ok) {
+        const json = await res.json();
+        if (json && json.configured === true) {
+          detectedCloudPostgres = true;
+          return {
+            dataMode: "postgres",
+            dispatches: json.dispatches || [],
+            vouchers: json.vouchers || [],
+            settlements: json.settlements || [],
+            collections: json.collections || [],
+            auditLogs: json.auditLogs || [],
+            customers: json.customers || [],
+            agencies: json.agencies || [],
+            drivers: json.drivers || [],
+            vehicles: json.vehicles || [],
+            locations: json.locations || [],
+            products: json.products || [],
+            employees: json.employees || [],
+          };
+        }
+      }
+    } catch {
+      // Fall through to offline / local store if network unreachable
+    }
+  }
+
   const mode = getActiveDataMode();
   const financeAllowed = canViewInternalFinancials(actor.role);
 
@@ -617,6 +657,23 @@ export async function createOrUpdateDispatch(
     enqueueOfflineDispatch(payload);
     clearDispatchAutoDraft();
     return { queuedOffline: true };
+  }
+
+  if (detectedCloudPostgres && typeof window !== "undefined" && typeof window.fetch === "function") {
+    const res = await window.fetch("/api/fleet", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "save_dispatch", payload, actor }),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.error || "Failed to save dispatch to database");
+    clearDispatchAutoDraft();
+    window.dispatchEvent(new CustomEvent("lorryfleet-db-updated"));
+    return {
+      queuedOffline: false,
+      dispatch: json.dispatch,
+      voucher: json.voucher,
+    };
   }
 
   const mode = getActiveDataMode();
@@ -1107,6 +1164,26 @@ export async function updateVoucherStatus(params: {
     throw new Error("Only Administrator or Dispatch Operator can update voucher status.");
   }
 
+  if (detectedCloudPostgres && typeof window !== "undefined" && typeof window.fetch === "function") {
+    const res = await window.fetch("/api/fleet", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "update_voucher_status",
+        voucherId,
+        status,
+        note,
+        actor,
+      }),
+    });
+    if (!res.ok) {
+      const json = await res.json();
+      throw new Error(json.error || "Failed to update voucher status");
+    }
+    window.dispatchEvent(new CustomEvent("lorryfleet-db-updated"));
+    return;
+  }
+
   const mode = getActiveDataMode();
   const now = new Date().toISOString();
 
@@ -1231,6 +1308,31 @@ export async function recordMarginCollection(params: {
   }
   if (!Number.isFinite(amount) || amount <= 0) {
     throw new Error("Collection amount must be greater than zero.");
+  }
+
+  if (detectedCloudPostgres && typeof window !== "undefined" && typeof window.fetch === "function") {
+    const res = await window.fetch("/api/fleet", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "record_collection",
+        settlementId,
+        amount,
+        collectionDate,
+        collectionMethod,
+        referenceNumber,
+        collectedByName,
+        remarks,
+        markReconciled,
+        actor,
+      }),
+    });
+    if (!res.ok) {
+      const json = await res.json();
+      throw new Error(json.error || "Failed to record collection");
+    }
+    window.dispatchEvent(new CustomEvent("lorryfleet-db-updated"));
+    return;
   }
 
   const mode = getActiveDataMode();
@@ -1409,6 +1511,28 @@ export async function adjustFreightSettlement(params: {
     throw new Error("A mandatory authorization reason is required for settlement adjustments.");
   }
 
+  if (detectedCloudPostgres && typeof window !== "undefined" && typeof window.fetch === "function") {
+    const res = await window.fetch("/api/fleet", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "adjust_settlement",
+        settlementId,
+        actualTransportCost,
+        manualAdjustment,
+        collectionStatus,
+        reason,
+        actor,
+      }),
+    });
+    if (!res.ok) {
+      const json = await res.json();
+      throw new Error(json.error || "Failed to adjust settlement");
+    }
+    window.dispatchEvent(new CustomEvent("lorryfleet-db-updated"));
+    return;
+  }
+
   const mode = getActiveDataMode();
   const now = new Date().toISOString();
 
@@ -1571,6 +1695,27 @@ export async function updateDispatchChecklist(params: {
     }
   }
 
+  if (detectedCloudPostgres && typeof window !== "undefined" && typeof window.fetch === "function") {
+    const res = await window.fetch("/api/fleet", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "update_checklist",
+        dispatchId,
+        checks,
+        approveException,
+        exceptionReason,
+        actor,
+      }),
+    });
+    if (!res.ok) {
+      const json = await res.json();
+      throw new Error(json.error || "Failed to update checklist");
+    }
+    window.dispatchEvent(new CustomEvent("lorryfleet-db-updated"));
+    return;
+  }
+
   const mode = getActiveDataMode();
   const now = new Date().toISOString();
 
@@ -1728,6 +1873,25 @@ export async function upsertMasterRecord<T extends { id?: string }>(params: {
     throw new Error("Only Administrators can manage employee roles.");
   }
 
+  if (detectedCloudPostgres && typeof window !== "undefined" && typeof window.fetch === "function") {
+    const res = await window.fetch("/api/fleet", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "upsert_master",
+        kind,
+        record,
+        actor,
+      }),
+    });
+    if (!res.ok) {
+      const json = await res.json();
+      throw new Error(json.error || "Failed to save master record");
+    }
+    window.dispatchEvent(new CustomEvent("lorryfleet-db-updated"));
+    return;
+  }
+
   const mode = getActiveDataMode();
   const now = new Date().toISOString();
   const id = record.id || uuid();
@@ -1788,6 +1952,26 @@ export async function toggleMasterRecordActive(params: {
   const { kind, id, isActive, actor } = params;
   if (!canEditMasterData(actor.role)) {
     throw new Error("Unauthorized to modify master data.");
+  }
+
+  if (detectedCloudPostgres && typeof window !== "undefined" && typeof window.fetch === "function") {
+    const res = await window.fetch("/api/fleet", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "toggle_master",
+        kind,
+        id,
+        isActive,
+        actor,
+      }),
+    });
+    if (!res.ok) {
+      const json = await res.json();
+      throw new Error(json.error || "Failed to update status");
+    }
+    window.dispatchEvent(new CustomEvent("lorryfleet-db-updated"));
+    return;
   }
 
   const mode = getActiveDataMode();

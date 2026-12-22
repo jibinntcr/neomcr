@@ -4,7 +4,7 @@ export type UserRole =
   | "accounts"
   | "viewer";
 
-export type DataMode = "supabase" | "demo";
+export type DataMode = "postgres" | "supabase" | "demo";
 
 export type DispatchStatus =
   | "draft"
