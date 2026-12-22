@@ -173,7 +173,7 @@ export function normalizeVehicleRegistration(raw: string): string {
 }
 
 export function generateNextCode(
-  prefix: "NP" | "DSP",
+  prefix: "LF" | "DSP",
   existingCodes: string[],
   dateStr?: string
 ): string {

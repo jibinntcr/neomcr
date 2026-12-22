@@ -60,7 +60,7 @@ export function sanitizeVoucherForCustomer(
     voucher_date: voucher.voucher_date,
     status: voucher.status,
     customer_name: voucher.customer_name,
-    sourcing_company: voucher.sourcing_company || "NEOM PANELS",
+    sourcing_company: voucher.sourcing_company || "LORRYFLEET LOGISTICS",
     loading_location: voucher.loading_location,
     destination: voucher.destination,
     vehicle_number: voucher.vehicle_number,
@@ -217,19 +217,28 @@ export async function buildLorryHireVoucherPdf(
   doc.setFillColor(...GOLD);
   doc.rect(margin, 38, contentWidth, 2.2, "F");
 
+  const companyHeading = (v.sourcing_company || "LORRYFLEET LOGISTICS").toUpperCase();
+  const initials =
+    companyHeading
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w[0])
+      .join("") || "LF";
+
   // Brand emblem box
   doc.setFillColor(...GOLD);
   doc.roundedRect(margin + 4, 18, 14, 15, 1.5, 1.5, "F");
   doc.setFont(fontFamily, "bold");
   doc.setFontSize(13);
   doc.setTextColor(...NAVY);
-  doc.text("NP", margin + 11, 27.5, { align: "center" });
+  doc.text(initials, margin + 11, 27.5, { align: "center" });
 
   // Company & Document Heading
   doc.setTextColor(255, 255, 255);
   doc.setFont(fontFamily, "bold");
-  doc.setFontSize(18);
-  doc.text("NEOM PANELS", margin + 22, 24);
+  doc.setFontSize(17);
+  doc.text(companyHeading, margin + 22, 24);
 
   doc.setFont(fontFamily, "normal");
   doc.setFontSize(8.5);
@@ -275,7 +284,7 @@ export async function buildLorryHireVoucherPdf(
   doc.setFontSize(10.5);
   doc.setTextColor(...SLATE_DARK);
   doc.text(formatDisplayDate(v.voucher_date), margin + 66, y + 11);
-  doc.text(v.sourcing_company || "NEOM PANELS", margin + 122, y + 11);
+  doc.text(v.sourcing_company || "LORRYFLEET LOGISTICS", margin + 122, y + 11);
 
   // =========================================================================
   // 3. TWO-COLUMN BOOKING & VEHICLE DETAILS GRID
@@ -550,7 +559,7 @@ export async function buildLorryHireVoucherPdf(
   doc.setFont(fontFamily, "bold");
   doc.setFontSize(8);
   doc.setTextColor(...NAVY);
-  doc.text("For NEOM PANELS", authX + sigBoxWidth / 2, sigY + 6, {
+  doc.text(`For ${companyHeading}`, authX + sigBoxWidth / 2, sigY + 6, {
     align: "center",
   });
 
@@ -574,7 +583,7 @@ export async function buildLorryHireVoucherPdf(
   doc.setFontSize(7.2);
   doc.setTextColor(...SLATE_MUTED);
   doc.text(
-    `NEOM FLEET Logistics Document • Voucher ${v.voucher_number} • Customer Copy / Driver Copy`,
+    `LORRYFLEET Dispatch Document • Voucher ${v.voucher_number} • Customer Copy / Driver Copy`,
     pageWidth / 2,
     283,
     { align: "center" }
@@ -585,7 +594,7 @@ export async function buildLorryHireVoucherPdf(
 
 export function getVoucherPdfFilename(voucher: VoucherRecord): string {
   const rev = voucher.version > 1 ? `-v${voucher.version}` : "";
-  return `NEOM-PANELS-Voucher-${voucher.voucher_number}${rev}.pdf`;
+  return `LorryFleet-Voucher-${voucher.voucher_number}${rev}.pdf`;
 }
 
 export async function generateVoucherPdfBlob(
@@ -615,7 +624,7 @@ export async function printVoucherPdf(voucher: VoucherRecord): Promise<void> {
 export function buildWhatsAppVoucherMessage(voucher: VoucherRecord): string {
   const v = sanitizeVoucherForCustomer(voucher);
   return [
-    `*NEOM PANELS — LORRY HIRE VOUCHER*`,
+    `*${(v.sourcing_company || "LORRYFLEET").toUpperCase()} — LORRY HIRE VOUCHER*`,
     `Voucher No: *${v.voucher_number}*`,
     `Date: ${formatDisplayDate(v.voucher_date)}`,
     `Customer: *${v.customer_name}*`,
@@ -648,7 +657,7 @@ export async function shareVoucherPdfNative(
     navigator.canShare({ files: [file] })
   ) {
     await navigator.share({
-      title: `NEOM PANELS Voucher ${voucher.voucher_number}`,
+      title: `Lorry Hire Voucher ${voucher.voucher_number}`,
       text,
       files: [file],
     });

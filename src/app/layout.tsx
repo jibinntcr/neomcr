@@ -16,14 +16,14 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "NEOM FLEET | NEOM PANELS Interstate Logistics & Lorry Hire Vouchers",
+  title: "LORRYFLEET | Interstate Dispatch, Lorry Hire Vouchers & Freight Control",
   description:
-    "Production logistics management platform for NEOM PANELS (Kerala, India) — interstate truck dispatches, A4 lorry hire PDF vouchers, and freight margin reconciliation.",
-  applicationName: "NEOM FLEET",
+    "Mobile-first interstate truck dispatch, A4 lorry hire PDF voucher generator, and freight margin reconciliation platform.",
+  applicationName: "LORRYFLEET",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "NEOM FLEET",
+    title: "LORRYFLEET",
   },
 };
 

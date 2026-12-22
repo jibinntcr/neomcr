@@ -1,6 +1,6 @@
-# NEOM FLEET — NEOM PANELS Interstate Logistics & Lorry Hire Voucher System
+# LORRYFLEET — Interstate Dispatch, Lorry Hire Vouchers & Freight Control
 
-**NEOM FLEET** is a production-grade, mobile-first logistics management web application (PWA) built for **NEOM PANELS** (Kerala, India), an engineered wood panels trading and interstate distribution business.
+**LORRYFLEET** is a production-grade, mobile-first logistics management web application (PWA) for engineered wood panels trading and interstate distribution operations.
 
 It manages interstate truck bookings, multi-product panel dispatches, A4 portrait Lorry Hire Voucher PDF generation, printing, Android/WhatsApp sharing, 7-point dispatch release checklists, master directories, CSV reporting, and strictly role-gated internal freight margin reconciliation.
 
@@ -128,4 +128,4 @@ npx vercel --prod
 
 5. **Android Smartphone PWA Installation**:
    - Open the deployed HTTPS URL in **Google Chrome on Android**.
-   - Tap the browser menu (`⋮`) → **Add to Home screen / Install App** to run **NEOM FLEET** full-screen at the Perumbavoor / Kerala loading yard with native PDF sharing and offline draft queueing.
+   - Tap the browser menu (`⋮`) → **Add to Home screen / Install App** to run **LORRYFLEET** full-screen at the loading yard with native PDF sharing and offline draft queueing.

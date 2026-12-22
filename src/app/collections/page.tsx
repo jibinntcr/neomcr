@@ -297,7 +297,7 @@ export default function CollectionsPage() {
 
   const exportPeriodCollectionsCsv = () => {
     exportRowsToCsv(
-      `NEOM-FLEET-Collections-${periodView}-${getTodayISO()}.csv`,
+      `LORRYFLEET-Collections-${periodView}-${getTodayISO()}.csv`,
       [
         "Collection Date",
         "Dispatch ID",
@@ -821,12 +821,12 @@ export default function CollectionsPage() {
                 <Label htmlFor="collectedBy">Collected By Employee *</Label>
                 <Input
                   id="collectedBy"
-                  list="neom-emp-list"
+                  list="lf-emp-list"
                   value={collectedByName}
                   onChange={(e) => setCollectedByName(e.target.value)}
                   required
                 />
-                <datalist id="neom-emp-list">
+                <datalist id="lf-emp-list">
                   {employees.map((emp) => (
                     <option key={emp.id} value={emp.full_name} />
                   ))}

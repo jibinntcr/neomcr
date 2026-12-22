@@ -41,10 +41,10 @@ export function createInitialDemoDatabase(): DemoDatabaseState {
       id: "00000000-0000-4000-8000-000000000001",
       employee_code: "EMP-001",
       full_name: "Muneer K H",
-      email: "muneer@neompanels.in",
+      email: "muneerkh786@gmail.com",
       phone: "",
       role: "administrator",
-      designation: "Administrator — NEOM PANELS",
+      designation: "Managing Administrator",
       is_active: true,
       created_at: now,
       updated_at: now,
@@ -52,7 +52,7 @@ export function createInitialDemoDatabase(): DemoDatabaseState {
   ];
 
   return {
-    version: 2,
+    version: 3,
     profiles,
     customers: [],
     transport_agencies: [],

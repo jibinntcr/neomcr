@@ -38,21 +38,12 @@ import type {
   VoucherStatus,
 } from "@/types/fleet";
 
-// Strictly isolated local storage keys (v2 clean slate — purges legacy v1 sample keys)
-const DEMO_DB_KEY = "neom_fleet_clean_db_v2";
-const DEMO_ACTIVE_PROFILE_KEY = "neom_fleet_active_profile_v2";
-const DISPATCH_AUTODRAFT_KEY = "neom_fleet_dispatch_autodraft_v2";
-const OFFLINE_QUEUE_KEY = "neom_fleet_offline_queue_v2";
-const SIMULATED_OFFLINE_KEY = "neom_fleet_simulated_offline_v2";
-
-const LEGACY_V1_KEYS = [
-  "neom_fleet_demo_db_v1",
-  "neom_fleet_demo_active_profile_v1",
-  "neom_fleet_dispatch_autodraft_v1",
-  "neom_fleet_offline_queue_v1",
-  "neom_fleet_simulated_offline_v1",
-  "neom_fleet_demo_logged_out_v1",
-];
+// Strictly isolated local storage keys (v3 LorryFleet clean slate)
+const DEMO_DB_KEY = "lorryfleet_clean_db_v3";
+const DEMO_ACTIVE_PROFILE_KEY = "lorryfleet_active_profile_v3";
+const DISPATCH_AUTODRAFT_KEY = "lorryfleet_dispatch_autodraft_v3";
+const OFFLINE_QUEUE_KEY = "lorryfleet_offline_queue_v3";
+const SIMULATED_OFFLINE_KEY = "lorryfleet_simulated_offline_v3";
 
 function uuid(): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
@@ -74,9 +65,6 @@ export function loadDemoDb(): DemoDatabaseState {
     return createInitialDemoDatabase();
   }
   try {
-    for (const oldKey of LEGACY_V1_KEYS) {
-      window.localStorage.removeItem(oldKey);
-    }
     const raw = window.localStorage.getItem(DEMO_DB_KEY);
     if (!raw) {
       const seed = createInitialDemoDatabase();
@@ -84,7 +72,7 @@ export function loadDemoDb(): DemoDatabaseState {
       return seed;
     }
     const parsed = JSON.parse(raw) as DemoDatabaseState;
-    if (!parsed || parsed.version !== 2 || !Array.isArray(parsed.dispatches)) {
+    if (!parsed || parsed.version !== 3 || !Array.isArray(parsed.dispatches)) {
       const seed = createInitialDemoDatabase();
       window.localStorage.setItem(DEMO_DB_KEY, JSON.stringify(seed));
       return seed;
@@ -98,14 +86,14 @@ export function loadDemoDb(): DemoDatabaseState {
 export function saveDemoDb(db: DemoDatabaseState): void {
   if (typeof window === "undefined") return;
   window.localStorage.setItem(DEMO_DB_KEY, JSON.stringify(db));
-  window.dispatchEvent(new CustomEvent("neom-fleet-db-updated"));
+  window.dispatchEvent(new CustomEvent("lorryfleet-db-updated"));
 }
 
 export function resetDemoDatabase(): DemoDatabaseState {
   const seed = createInitialDemoDatabase();
   if (typeof window !== "undefined") {
     window.localStorage.setItem(DEMO_DB_KEY, JSON.stringify(seed));
-    window.dispatchEvent(new CustomEvent("neom-fleet-db-updated"));
+    window.dispatchEvent(new CustomEvent("lorryfleet-db-updated"));
   }
   return seed;
 }
@@ -123,7 +111,7 @@ export function getDemoActiveProfileId(): string {
 export function setDemoActiveProfileId(profileId: string): void {
   if (typeof window === "undefined") return;
   window.localStorage.setItem(DEMO_ACTIVE_PROFILE_KEY, profileId);
-  window.dispatchEvent(new CustomEvent("neom-fleet-auth-updated"));
+  window.dispatchEvent(new CustomEvent("lorryfleet-auth-updated"));
 }
 
 // ============================================================================
@@ -165,7 +153,7 @@ export function getSimulatedOffline(): boolean {
 export function setSimulatedOffline(offline: boolean): void {
   if (typeof window === "undefined") return;
   window.localStorage.setItem(SIMULATED_OFFLINE_KEY, offline ? "true" : "false");
-  window.dispatchEvent(new CustomEvent("neom-fleet-network-updated"));
+  window.dispatchEvent(new CustomEvent("lorryfleet-network-updated"));
 }
 
 export function isCurrentlyOffline(): boolean {
@@ -195,7 +183,7 @@ export function enqueueOfflineDispatch(
   queue.push(entry);
   if (typeof window !== "undefined") {
     window.localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(queue));
-    window.dispatchEvent(new CustomEvent("neom-fleet-network-updated"));
+    window.dispatchEvent(new CustomEvent("lorryfleet-network-updated"));
   }
   return entry;
 }
@@ -217,7 +205,7 @@ export async function syncOfflineQueue(actor: Profile): Promise<number> {
   }
   if (typeof window !== "undefined") {
     window.localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(remaining));
-    window.dispatchEvent(new CustomEvent("neom-fleet-network-updated"));
+    window.dispatchEvent(new CustomEvent("lorryfleet-network-updated"));
   }
   return synced;
 }
@@ -259,7 +247,7 @@ function buildCustomerSafeVoucher(params: {
     voucher_date: dispatch.dispatch_date,
     status,
     customer_name: dispatch.customer_name,
-    sourcing_company: dispatch.sourcing_company || "NEOM PANELS",
+    sourcing_company: dispatch.sourcing_company || "LORRYFLEET LOGISTICS",
     loading_location: dispatch.loading_location,
     destination: dispatch.destination,
     vehicle_number: dispatch.vehicle_number,
@@ -667,7 +655,7 @@ export async function createOrUpdateDispatch(
     const voucherNumber =
       payload.voucher_number ||
       generateNextCode(
-        "NP",
+        "LF",
         existingDispatches.map((r) => r.voucher_number),
         payload.dispatch_date
       );
@@ -694,7 +682,7 @@ export async function createOrUpdateDispatch(
       status: generateVoucherNow && payload.status === "draft" ? "generated" : payload.status,
       customer_id: payload.customer_id || null,
       customer_name: payload.customer_name,
-      sourcing_company: payload.sourcing_company || "NEOM PANELS",
+      sourcing_company: payload.sourcing_company || "LORRYFLEET LOGISTICS",
       loading_location_id: payload.loading_location_id || null,
       loading_location: payload.loading_location,
       destination_id: payload.destination_id || null,
@@ -843,7 +831,7 @@ export async function createOrUpdateDispatch(
     existingDispatch?.voucher_number ||
     payload.voucher_number ||
     generateNextCode(
-      "NP",
+      "LF",
       db.dispatches.map((d) => d.voucher_number),
       payload.dispatch_date
     );
@@ -877,7 +865,7 @@ export async function createOrUpdateDispatch(
     release_status: existingDispatch?.release_status || "PENDING",
     customer_id: payload.customer_id || null,
     customer_name: payload.customer_name.trim(),
-    sourcing_company: payload.sourcing_company.trim() || "NEOM PANELS",
+    sourcing_company: payload.sourcing_company.trim() || "LORRYFLEET LOGISTICS",
     loading_location_id: payload.loading_location_id || null,
     loading_location: payload.loading_location.trim(),
     destination_id: payload.destination_id || null,

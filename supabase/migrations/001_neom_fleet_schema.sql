@@ -1,6 +1,6 @@
 -- ============================================================================
--- NEOM FLEET — Production PostgreSQL Schema & Row Level Security (Supabase)
--- Business: NEOM PANELS (Engineered Wood Panels Trading & Distribution, Kerala)
+-- LORRYFLEET — Production PostgreSQL Schema & Row Level Security (Supabase)
+-- Business: Engineered Wood Panels Trading & Interstate Distribution, Kerala
 -- ============================================================================
 
 create extension if not exists "pgcrypto";
@@ -234,7 +234,7 @@ create table if not exists public.dispatches (
   -- Booking & Route
   customer_id uuid references public.customers(id) on delete set null,
   customer_name text not null,
-  sourcing_company text not null default 'NEOM PANELS',
+  sourcing_company text not null default 'LORRYFLEET LOGISTICS',
   loading_location_id uuid references public.locations(id) on delete set null,
   loading_location text not null,
   destination_id uuid references public.locations(id) on delete set null,
@@ -376,7 +376,7 @@ create table if not exists public.vouchers (
     check (status in ('Draft', 'Generated', 'Shared', 'Printed', 'Dispatched', 'Cancelled')),
   -- Customer-safe snapshot ONLY (NO actual_transport_cost, NO margin)
   customer_name text not null,
-  sourcing_company text not null default 'NEOM PANELS',
+  sourcing_company text not null default 'LORRYFLEET LOGISTICS',
   loading_location text not null,
   destination text not null,
   vehicle_number text not null,

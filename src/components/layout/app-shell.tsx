@@ -67,11 +67,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   if (loading) {
     return (
       <div className="min-h-dvh bg-[#0B1D3A] flex flex-col items-center justify-center gap-3 text-white">
-        <div className="h-12 w-12 rounded-2xl neom-3d-fab text-[#0B1D3A] font-black text-xl flex items-center justify-center animate-pulse">
-          NF
+        <div className="h-12 w-12 rounded-2xl lf-3d-fab text-[#0B1D3A] font-black text-xl flex items-center justify-center animate-pulse">
+          LF
         </div>
         <p className="text-sm font-semibold tracking-wide text-slate-200">
-          Loading NEOM FLEET...
+          Loading LORRYFLEET...
         </p>
       </div>
     );
@@ -124,15 +124,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="flex items-center justify-between px-4 h-16 border-b border-white/10">
           <Link href="/" className="flex items-center gap-3 overflow-hidden">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#C89B3C] text-[#0B1D3A] font-black text-base shadow-sm">
-              NF
+              LF
             </div>
             {!collapsed && (
               <div className="truncate">
                 <div className="text-base font-extrabold tracking-tight text-white leading-none">
-                  NEOM FLEET
+                  LORRYFLEET
                 </div>
                 <div className="text-[10px] font-bold tracking-widest text-[#E3BC63] uppercase mt-1">
-                  NEOM PANELS • KERALA
+                  INTERSTATE DISPATCH HUB
                 </div>
               </div>
             )}
@@ -242,21 +242,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="flex items-center gap-2.5 min-w-0">
             <Link href="/" className="flex md:hidden items-center gap-2 min-w-0">
               <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#0B1D3A] text-[#E3BC63] font-black text-xs border border-[#C89B3C]/50 shadow-2xs">
-                NF
+                LF
               </div>
               <div className="leading-tight truncate">
                 <div className="text-sm font-black tracking-tight text-[#0B1D3A] truncate">
-                  NEOM FLEET
+                  LORRYFLEET
                 </div>
                 <div className="text-[9px] font-bold tracking-widest text-[#9A7120] uppercase">
-                  NEOM PANELS
+                  DISPATCH HUB
                 </div>
               </div>
             </Link>
 
             <div className="hidden md:flex items-center gap-2">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                NEOM PANELS • Interstate Fleet Console
+                LORRYFLEET • Interstate Fleet Console
               </span>
               {dataMode === "demo" && (
                 <Badge variant="gold">Local Workspace</Badge>
@@ -331,7 +331,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="no-print md:hidden fixed inset-x-0 dock-safe-bottom z-40 px-3 pointer-events-none flex justify-center">
           <nav
             aria-label="Mobile Control Bar"
-            className="pointer-events-auto w-full max-w-md neom-3d-dock rounded-[28px] px-2 py-1.5"
+            className="pointer-events-auto w-full max-w-md lf-3d-dock rounded-[28px] px-2 py-1.5"
           >
             <div className="grid grid-cols-5 items-center">
               {/* 1. Dashboard (Home) */}
@@ -343,7 +343,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   className={cn(
                     "relative flex h-9 w-12 items-center justify-center rounded-2xl transition-all duration-200 group-active:scale-92",
                     isTabActive("home")
-                      ? "neom-3d-tab-active text-[#F2CF7D] -translate-y-0.5"
+                      ? "lf-3d-tab-active text-[#F2CF7D] -translate-y-0.5"
                       : "text-slate-300/85 hover:text-white"
                   )}
                 >
@@ -373,7 +373,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   className={cn(
                     "relative flex h-9 w-12 items-center justify-center rounded-2xl transition-all duration-200 group-active:scale-92",
                     isTabActive("vouchers")
-                      ? "neom-3d-tab-active text-[#F2CF7D] -translate-y-0.5"
+                      ? "lf-3d-tab-active text-[#F2CF7D] -translate-y-0.5"
                       : "text-slate-300/85 hover:text-white"
                   )}
                 >
@@ -405,7 +405,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   href="/dispatch/new"
                   aria-label="New Dispatch"
                   className={cn(
-                    "neom-3d-fab flex h-13.5 w-13.5 items-center justify-center rounded-2xl text-[#0B1D3A] transition-transform duration-150",
+                    "lf-3d-fab flex h-13.5 w-13.5 items-center justify-center rounded-2xl text-[#0B1D3A] transition-transform duration-150",
                     isTabActive("new") && "ring-3 ring-[#F2CF7D]/50 scale-105"
                   )}
                 >
@@ -430,7 +430,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   className={cn(
                     "relative flex h-9 w-12 items-center justify-center rounded-2xl transition-all duration-200 group-active:scale-92",
                     isTabActive("collections")
-                      ? "neom-3d-tab-active text-[#F2CF7D] -translate-y-0.5"
+                      ? "lf-3d-tab-active text-[#F2CF7D] -translate-y-0.5"
                       : "text-slate-300/85 hover:text-white"
                   )}
                 >
@@ -465,7 +465,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   className={cn(
                     "relative flex h-9 w-12 items-center justify-center rounded-2xl transition-all duration-200 group-active:scale-92",
                     isTabActive("more")
-                      ? "neom-3d-tab-active text-[#F2CF7D] -translate-y-0.5"
+                      ? "lf-3d-tab-active text-[#F2CF7D] -translate-y-0.5"
                       : "text-slate-300/85 hover:text-white"
                   )}
                 >

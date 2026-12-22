@@ -1,5 +1,5 @@
 -- ============================================================================
--- NEOM FLEET — Clean Production Initialization Script (NEOM PANELS)
+-- LORRYFLEET — Clean Production Initialization Script
 -- Clears any sample records and configures Muneer K H as Administrator.
 -- ============================================================================
 
@@ -24,6 +24,6 @@ set
   full_name = 'Muneer K H',
   employee_code = 'EMP-001',
   role = 'administrator',
-  designation = 'Administrator — NEOM PANELS',
+  designation = 'Managing Administrator',
   is_active = true
-where lower(email) = 'muneer@neompanels.in';
+where lower(email) = 'muneerkh786@gmail.com';

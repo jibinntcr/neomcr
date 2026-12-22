@@ -28,7 +28,7 @@ import type { UserRole } from "@/types/fleet";
 export function LoginScreen() {
   const { dataMode, employees, signIn, signUp, switchDemoProfile } = useFleet();
   const [mode, setMode] = useState<"signin" | "signup">("signin");
-  const [email, setEmail] = useState("muneer@neompanels.in");
+  const [email, setEmail] = useState("muneerkh786@gmail.com");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
   const [role, setRole] = useState<UserRole>("dispatch_operator");
@@ -40,7 +40,7 @@ export function LoginScreen() {
     try {
       if (mode === "signin") {
         await signIn(email, password);
-        toast.success("Welcome to NEOM FLEET");
+        toast.success("Welcome to LORRYFLEET");
       } else {
         await signUp({ email, password, fullName, role });
       }
@@ -58,14 +58,14 @@ export function LoginScreen() {
         <div className="lg:col-span-6 space-y-5">
           <div className="inline-flex items-center gap-3 rounded-2xl bg-white/10 border border-[#C89B3C]/40 px-4 py-2.5">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#C89B3C] text-[#0B1D3A] font-black text-lg">
-              NF
+              LF
             </div>
             <div>
               <p className="text-xs font-bold tracking-widest text-[#E3BC63] uppercase">
-                NEOM PANELS • KERALA
+                INTERSTATE CARGO &amp; PANEL LOGISTICS
               </p>
               <h1 className="text-xl font-extrabold tracking-tight text-white">
-                NEOM FLEET
+                LORRYFLEET
               </h1>
             </div>
           </div>
@@ -122,13 +122,13 @@ export function LoginScreen() {
             <CardHeader className="pb-4">
               <div className="flex items-center justify-between">
                 <CardTitle className="text-xl">
-                  {mode === "signin" ? "Sign in to NEOM FLEET" : "Create Operator Account"}
+                  {mode === "signin" ? "Sign in to LORRYFLEET" : "Create Operator Account"}
                 </CardTitle>
                 <Lock className="h-5 w-5 text-[#C89B3C]" />
               </div>
               <CardDescription>
                 {dataMode === "supabase"
-                  ? "Authenticate with your NEOM PANELS Supabase credentials."
+                  ? "Authenticate with your LORRYFLEET Supabase credentials."
                   : "Sign in below or tap any role profile to enter Local Demo Mode."}
               </CardDescription>
             </CardHeader>
@@ -170,7 +170,7 @@ export function LoginScreen() {
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="name@neompanels.in"
+                    placeholder="name@company.com"
                     required
                   />
                 </div>

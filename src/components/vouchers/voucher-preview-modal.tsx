@@ -312,14 +312,20 @@ export function VoucherPreviewModal({
             <div className="rounded-lg bg-[#0B1D3A] text-white p-4 border-b-4 border-[#C89B3C] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <div className="h-11 w-11 rounded-lg bg-[#C89B3C] text-[#0B1D3A] font-black text-base flex items-center justify-center shrink-0">
-                  NP
+                  {(safe.sourcing_company || "LF")
+                    .split(/\s+/)
+                    .filter(Boolean)
+                    .slice(0, 2)
+                    .map((w) => w[0])
+                    .join("")
+                    .toUpperCase() || "LF"}
                 </div>
                 <div>
                   <h2 className="text-xl font-extrabold tracking-tight">
-                    NEOM PANELS
+                    {(safe.sourcing_company || "LORRYFLEET LOGISTICS").toUpperCase()}
                   </h2>
                   <p className="text-xs text-slate-300">
-                    Engineered Wood Panels Trading & Distribution • Kerala, India
+                    Engineered Wood Panels Trading &amp; Interstate Distribution
                   </p>
                 </div>
               </div>
@@ -492,7 +498,9 @@ export function VoucherPreviewModal({
                 <div className="border-t border-slate-400 pt-1.5 text-xs font-bold text-[#0B1D3A]">
                   AUTHORIZED SIGNATORY
                 </div>
-                <p className="text-[11px] text-slate-500">For NEOM PANELS</p>
+                <p className="text-[11px] text-slate-500">
+                  For {(safe.sourcing_company || "LORRYFLEET LOGISTICS").toUpperCase()}
+                </p>
               </div>
             </div>
           </div>

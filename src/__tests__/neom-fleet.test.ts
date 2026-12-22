@@ -91,7 +91,7 @@ function extractReadablePdfText(rawPdf: string): string {
   return chunks.join(" ");
 }
 
-describe("NEOM FLEET — Clean Production State & End-to-End Verification Suite", () => {
+describe("LORRYFLEET — Clean Production State & End-to-End Verification Suite", () => {
   const initial = createInitialDemoDatabase();
   const adminActor = initial.profiles[0]!;
 
@@ -99,7 +99,7 @@ describe("NEOM FLEET — Clean Production State & End-to-End Verification Suite"
     id: "00000000-0000-4000-8000-000000000002",
     employee_code: "EMP-002",
     full_name: "Yard Operator",
-    email: "dispatch@neompanels.in",
+    email: "dispatch@lorryfleet.in",
     phone: "",
     role: "dispatch_operator",
     designation: "Dispatch Operator",
@@ -112,7 +112,7 @@ describe("NEOM FLEET — Clean Production State & End-to-End Verification Suite"
     id: "00000000-0000-4000-8000-000000000003",
     employee_code: "EMP-003",
     full_name: "Accounts Officer",
-    email: "accounts@neompanels.in",
+    email: "accounts@lorryfleet.in",
     phone: "",
     role: "accounts",
     designation: "Accounts",
@@ -125,7 +125,7 @@ describe("NEOM FLEET — Clean Production State & End-to-End Verification Suite"
     id: "00000000-0000-4000-8000-000000000004",
     employee_code: "EMP-004",
     full_name: "Viewer User",
-    email: "viewer@neompanels.in",
+    email: "viewer@lorryfleet.in",
     phone: "",
     role: "viewer",
     designation: "Viewer",
@@ -153,7 +153,7 @@ describe("NEOM FLEET — Clean Production State & End-to-End Verification Suite"
     expect(data.auditLogs).toHaveLength(0);
 
     expect(generateNextCode("DSP", [], "2026-12-22")).toBe("DSP-2026-0001");
-    expect(generateNextCode("NP", [], "2026-12-22")).toBe("NP-2026-0001");
+    expect(generateNextCode("LF", [], "2026-12-22")).toBe("LF-2026-0001");
   });
 
   it("verifies Indian currency formatting and amount in words", () => {
@@ -170,8 +170,8 @@ describe("NEOM FLEET — Clean Production State & End-to-End Verification Suite"
         dispatch_date: "2026-12-21",
         status: "generated",
         customer_name: "ABC Packaging",
-        sourcing_company: "NEOM PANELS",
-        loading_location: "Neom Panels Warehouse, Kerala",
+        sourcing_company: "LORRYFLEET LOGISTICS",
+        loading_location: "Main Panels Warehouse, Kerala",
         destination: "Hyderabad, Telangana",
         transport_agency_name: "Malabar Interstate Roadlines",
         vehicle_number: "KL-07-AB-1234",
@@ -217,9 +217,9 @@ describe("NEOM FLEET — Clean Production State & End-to-End Verification Suite"
 
       const decodedText = extractReadablePdfText(pdfDoc.output());
 
-      expect(decodedText).toContain("NEOM PANELS");
+      expect(decodedText).toContain("LORRYFLEET LOGISTICS");
       expect(decodedText).toContain("LORRY HIRE VOUCHER");
-      expect(decodedText).toContain("NP-2026-0001");
+      expect(decodedText).toContain("LF-2026-0001");
       expect(decodedText).toContain("ABC Packaging");
       expect(decodedText).toContain("KL-07-AB-1234");
       expect(decodedText).toContain("₹50,000");
@@ -248,8 +248,8 @@ describe("NEOM FLEET — Clean Production State & End-to-End Verification Suite"
         dispatch_date: "2026-12-22",
         status: "generated",
         customer_name: "Deccan Modular",
-        sourcing_company: "NEOM PANELS",
-        loading_location: "Neom Panels Warehouse, Kerala",
+        sourcing_company: "LORRYFLEET LOGISTICS",
+        loading_location: "Main Panels Warehouse, Kerala",
         destination: "Bengaluru, Karnataka",
         transport_agency_name: "Dakshin Carriers",
         vehicle_number: "kl07cd9988",
@@ -308,8 +308,8 @@ describe("NEOM FLEET — Clean Production State & End-to-End Verification Suite"
         dispatch_date: "2026-12-22",
         status: "generated",
         customer_name: "Deccan Modular",
-        sourcing_company: "NEOM PANELS",
-        loading_location: "Neom Panels Warehouse, Kerala",
+        sourcing_company: "LORRYFLEET LOGISTICS",
+        loading_location: "Main Panels Warehouse, Kerala",
         destination: "Bengaluru, Karnataka",
         transport_agency_name: "Dakshin Carriers",
         vehicle_number: "KL-07-CD-9988",
@@ -376,8 +376,8 @@ describe("NEOM FLEET — Clean Production State & End-to-End Verification Suite"
         dispatch_date: "2026-12-22",
         status: "draft",
         customer_name: "Offline Consignee",
-        sourcing_company: "NEOM PANELS",
-        loading_location: "Neom Panels Warehouse, Kerala",
+        sourcing_company: "LORRYFLEET LOGISTICS",
+        loading_location: "Main Panels Warehouse, Kerala",
         destination: "Coimbatore, Tamil Nadu",
         transport_agency_name: "Direct",
         vehicle_number: "KL-07-ZZ-1111",

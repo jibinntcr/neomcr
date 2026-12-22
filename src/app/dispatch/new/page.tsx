@@ -106,7 +106,7 @@ function NewDispatchFormContent() {
   const nextVoucherCode = useMemo(
     () =>
       generateNextCode(
-        "NP",
+        "LF",
         dispatches.map((d) => d.voucher_number)
       ),
     [dispatches]
@@ -116,9 +116,9 @@ function NewDispatchFormContent() {
   const [dispatchDate, setDispatchDate] = useState(getTodayISO());
   const [customerName, setCustomerName] = useState("");
   const [customerId, setCustomerId] = useState<string | null>(null);
-  const [sourcingCompany, setSourcingCompany] = useState("NEOM PANELS");
+  const [sourcingCompany, setSourcingCompany] = useState("LORRYFLEET LOGISTICS");
   const [loadingLocation, setLoadingLocation] = useState(
-    "Neom Panels Warehouse, Kerala"
+    "Main Panels Warehouse, Kerala"
   );
   const [destination, setDestination] = useState("");
   const [transportAgencyName, setTransportAgencyName] = useState("");
@@ -175,7 +175,7 @@ function NewDispatchFormContent() {
       setDispatchDate(editingDispatch ? source.dispatch_date : getTodayISO());
       setCustomerName(source.customer_name);
       setCustomerId(source.customer_id || null);
-      setSourcingCompany(source.sourcing_company || "NEOM PANELS");
+      setSourcingCompany(source.sourcing_company || "LORRYFLEET LOGISTICS");
       setLoadingLocation(source.loading_location);
       setDestination(source.destination);
       setTransportAgencyName(source.transport_agency_name || "");
@@ -694,7 +694,7 @@ function NewDispatchFormContent() {
               id="sourcingCompany"
               value={sourcingCompany}
               onChange={(e) => setSourcingCompany(e.target.value)}
-              placeholder="NEOM PANELS"
+              placeholder="Company Name Printed on Voucher"
             />
           </div>
 
@@ -702,12 +702,12 @@ function NewDispatchFormContent() {
             <Label htmlFor="customerName">Customer Name *</Label>
             <Input
               id="customerName"
-              list="neom-customers-list"
+              list="lf-customers-list"
               value={customerName}
               onChange={(e) => handleSelectCustomer(e.target.value)}
               placeholder="Select or type customer (e.g. ABC Packaging)"
             />
-            <datalist id="neom-customers-list">
+            <datalist id="lf-customers-list">
               {customers
                 .filter((c) => c.is_active)
                 .map((c) => (
@@ -739,12 +739,12 @@ function NewDispatchFormContent() {
             <Label htmlFor="loadingLocation">Loading Location *</Label>
             <Input
               id="loadingLocation"
-              list="neom-loading-list"
+              list="lf-loading-list"
               value={loadingLocation}
               onChange={(e) => setLoadingLocation(e.target.value)}
-              placeholder="Neom Panels Warehouse, Kerala"
+              placeholder="Main Panels Warehouse, Kerala"
             />
-            <datalist id="neom-loading-list">
+            <datalist id="lf-loading-list">
               {loadingLocations.map((loc) => (
                 <option key={loc.id} value={loc.name} />
               ))}
@@ -755,12 +755,12 @@ function NewDispatchFormContent() {
             <Label htmlFor="destination">Destination (City, State) *</Label>
             <Input
               id="destination"
-              list="neom-destination-list"
+              list="lf-destination-list"
               value={destination}
               onChange={(e) => setDestination(e.target.value)}
               placeholder="e.g. Hyderabad, Telangana"
             />
-            <datalist id="neom-destination-list">
+            <datalist id="lf-destination-list">
               {destinationLocations.map((loc) => (
                 <option key={loc.id} value={loc.name} />
               ))}
@@ -771,7 +771,7 @@ function NewDispatchFormContent() {
             <Label htmlFor="transportAgency">Transport Agency</Label>
             <Input
               id="transportAgency"
-              list="neom-agencies-list"
+              list="lf-agencies-list"
               value={transportAgencyName}
               onChange={(e) => {
                 setTransportAgencyName(e.target.value);
@@ -783,7 +783,7 @@ function NewDispatchFormContent() {
               }}
               placeholder="Select or type transport agency"
             />
-            <datalist id="neom-agencies-list">
+            <datalist id="lf-agencies-list">
               {agencies.map((a) => (
                 <option key={a.id} value={a.name} />
               ))}
@@ -862,7 +862,7 @@ function NewDispatchFormContent() {
               </Label>
               <Input
                 id="vehicleNumber"
-                list="neom-vehicles-list"
+                list="lf-vehicles-list"
                 value={vehicleNumber}
                 onChange={(e) =>
                   handleSelectVehicle(e.target.value.toUpperCase())
@@ -870,7 +870,7 @@ function NewDispatchFormContent() {
                 placeholder="KL-07-AB-1234"
                 className="font-bold uppercase tracking-wider"
               />
-              <datalist id="neom-vehicles-list">
+              <datalist id="lf-vehicles-list">
                 {vehicles.map((v) => (
                   <option key={v.id} value={v.registration_number}>
                     {v.capacity_label} — {v.vehicle_type}
@@ -923,12 +923,12 @@ function NewDispatchFormContent() {
               <Label htmlFor="driverName">Driver Name *</Label>
               <Input
                 id="driverName"
-                list="neom-drivers-list"
+                list="lf-drivers-list"
                 value={driverName}
                 onChange={(e) => handleSelectDriver(e.target.value)}
                 placeholder="e.g. Rajesh Kumar"
               />
-              <datalist id="neom-drivers-list">
+              <datalist id="lf-drivers-list">
                 {drivers.map((d) => (
                   <option key={d.id} value={d.full_name}>
                     {d.mobile}
@@ -995,7 +995,7 @@ function NewDispatchFormContent() {
                 <div className="sm:col-span-4 space-y-1">
                   <Label>Product Category</Label>
                   <Input
-                    list="neom-categories-list"
+                    list="lf-categories-list"
                     value={item.product_category}
                     onChange={(e) => {
                       const cat = e.target.value;
@@ -1015,7 +1015,7 @@ function NewDispatchFormContent() {
                 <div className="sm:col-span-4 space-y-1">
                   <Label>Material Description</Label>
                   <Input
-                    list="neom-products-list"
+                    list="lf-products-list"
                     value={item.material_description}
                     onChange={(e) =>
                       updateItem(index, { material_description: e.target.value })
@@ -1074,12 +1074,12 @@ function NewDispatchFormContent() {
             </div>
           ))}
 
-          <datalist id="neom-categories-list">
+          <datalist id="lf-categories-list">
             {uniqueCategories.map((cat) => (
               <option key={cat} value={cat} />
             ))}
           </datalist>
-          <datalist id="neom-products-list">
+          <datalist id="lf-products-list">
             {products.map((p) => (
               <option key={p.id} value={p.name}>
                 {p.category}

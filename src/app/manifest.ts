@@ -2,10 +2,10 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "NEOM FLEET — NEOM PANELS Logistics",
-    short_name: "NEOM FLEET",
+    name: "LORRYFLEET — Interstate Dispatch & Vouchers",
+    short_name: "LORRYFLEET",
     description:
-      "Interstate truck dispatch, lorry hire voucher PDF generator & freight margin reconciliation for NEOM PANELS, Kerala.",
+      "Interstate truck dispatch, A4 lorry hire voucher PDF generator & freight margin reconciliation.",
     start_url: "/",
     display: "standalone",
     orientation: "portrait",

@@ -557,7 +557,7 @@ export default function ReportsPage() {
       return;
     }
     exportRowsToCsv(
-      `NEOM-FLEET-${selectedReport}-${startDate}-to-${endDate}.csv`,
+      `LORRYFLEET-${selectedReport}-${startDate}-to-${endDate}.csv`,
       reportTable.headers,
       reportTable.csvRows
     );

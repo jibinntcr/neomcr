@@ -1,4 +1,4 @@
-const CACHE_NAME = "neom-fleet-pwa-v1";
+const CACHE_NAME = "lorryfleet-pwa-v2";
 const CORE_ASSETS = [
   "/",
   "/dispatch/new",

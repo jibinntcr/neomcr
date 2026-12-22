@@ -44,7 +44,7 @@ import type {
   VoucherRecord,
 } from "@/types/fleet";
 
-const DEMO_LOGGED_OUT_KEY = "neom_fleet_demo_logged_out_v1";
+const DEMO_LOGGED_OUT_KEY = "lorryfleet_demo_logged_out_v3";
 
 interface FleetContextValue {
   dataMode: DataMode;
@@ -246,19 +246,19 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
 
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
-    window.addEventListener("neom-fleet-db-updated", handleDbUpdate);
-    window.addEventListener("neom-fleet-network-updated", syncNetworkIndicators);
-    window.addEventListener("neom-fleet-auth-updated", handleAuthUpdate);
+    window.addEventListener("lorryfleet-db-updated", handleDbUpdate);
+    window.addEventListener("lorryfleet-network-updated", syncNetworkIndicators);
+    window.addEventListener("lorryfleet-auth-updated", handleAuthUpdate);
 
     return () => {
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
-      window.removeEventListener("neom-fleet-db-updated", handleDbUpdate);
+      window.removeEventListener("lorryfleet-db-updated", handleDbUpdate);
       window.removeEventListener(
-        "neom-fleet-network-updated",
+        "lorryfleet-network-updated",
         syncNetworkIndicators
       );
-      window.removeEventListener("neom-fleet-auth-updated", handleAuthUpdate);
+      window.removeEventListener("lorryfleet-auth-updated", handleAuthUpdate);
     };
   }, [currentUser, loadDataForUser, resolveSession, syncNetworkIndicators, triggerOfflineSync]);
 

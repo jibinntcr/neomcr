@@ -981,7 +981,7 @@ export default function MasterDatabasePage() {
                     onChange={(e) => setField("name", e.target.value)}
                     placeholder={
                       activeTab === "loading"
-                        ? "Neom Panels Warehouse, Kerala"
+                        ? "Main Panels Warehouse, Kerala"
                         : "Hyderabad, Telangana"
                     }
                     required

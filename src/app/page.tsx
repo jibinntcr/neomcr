@@ -93,7 +93,7 @@ export default function DashboardPage() {
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <span className="text-[11px] font-bold uppercase tracking-widest text-[#E3BC63]">
-              NEOM PANELS • INTERSTATE DISPATCH COMMAND
+              LORRYFLEET • INTERSTATE DISPATCH COMMAND
             </span>
           </div>
           <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight">
