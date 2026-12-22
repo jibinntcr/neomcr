@@ -37,6 +37,23 @@ function buildMaterialSummary(items: Array<{ product_category: string; material_
     .join(" + ");
 }
 
+function parseCityState(raw: string, fallbackState = ""): { city: string; state: string } {
+  const parts = raw
+    .split(",")
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (parts.length >= 2) {
+    return {
+      city: parts[parts.length - 2],
+      state: parts[parts.length - 1],
+    };
+  }
+  return {
+    city: parts[0] || "",
+    state: fallbackState,
+  };
+}
+
 export async function GET(request: NextRequest) {
   if (!isNeonConfigured()) {
     return NextResponse.json({ configured: false }, { status: 200 });
@@ -291,6 +308,230 @@ export async function POST(request: NextRequest) {
       const custFreight = Number(payload.customer_freight) || 0;
       const actualCost = Number(payload.actual_transport_cost) || 0;
       const manualAdj = Number(payload.manual_adjustment) || 0;
+      const capMt = Number(payload.vehicle_capacity_mt) || 19;
+
+      // =====================================================================
+      // AUTO-SYNC RELEVANT ENTITIES INTO MASTER DATABASE
+      // (Customer, Transport Agency, Driver, Lorry/Vehicle, Locations, Products)
+      // =====================================================================
+      const custName = payload.customer_name.trim();
+      const agencyName = (payload.transport_agency_name || "").trim();
+      const drvName = payload.driver_name.trim();
+      const drvMobile = payload.driver_mobile.trim();
+      const cleanMobile = drvMobile.replace(/\D/g, "");
+      const loadingName = payload.loading_location.trim();
+      const destName = payload.destination.trim();
+      const destParts = parseCityState(destName, "");
+      const loadingParts = parseCityState(loadingName, "Kerala");
+
+      // 1. Customer Master
+      let resolvedCustomerId: string | null = payload.customer_id || null;
+      if (custName) {
+        const foundCust = (await sql`
+          SELECT id, default_destination FROM customers
+          WHERE lower(trim(name)) = lower(trim(${custName}))
+          LIMIT 1
+        `) as Array<{ id: string; default_destination: string }>;
+        if (foundCust[0]) {
+          resolvedCustomerId = foundCust[0].id;
+          if (!foundCust[0].default_destination && destName) {
+            await sql`
+              UPDATE customers
+              SET
+                default_destination = ${destName},
+                city = CASE WHEN city = '' THEN ${destParts.city} ELSE city END,
+                state = CASE WHEN state = '' THEN ${destParts.state} ELSE state END,
+                updated_at = now()
+              WHERE id = ${resolvedCustomerId}
+            `;
+          }
+        } else {
+          resolvedCustomerId = crypto.randomUUID();
+          const [{ cnt }] = (await sql`SELECT count(*)::int AS cnt FROM customers`) as Array<{ cnt: number }>;
+          const code = `CUST-${String((cnt || 0) + 1).padStart(3, "0")}`;
+          await sql`
+            INSERT INTO customers (id, code, name, city, state, default_destination)
+            VALUES (${resolvedCustomerId}, ${code}, ${custName}, ${destParts.city}, ${destParts.state}, ${destName})
+          `;
+        }
+      }
+
+      // 2. Transport Agency Master
+      let resolvedAgencyId: string | null = payload.transport_agency_id || null;
+      if (agencyName) {
+        const foundAg = (await sql`
+          SELECT id FROM transport_agencies
+          WHERE lower(trim(name)) = lower(trim(${agencyName}))
+          LIMIT 1
+        `) as Array<{ id: string }>;
+        if (foundAg[0]) {
+          resolvedAgencyId = foundAg[0].id;
+        } else {
+          resolvedAgencyId = crypto.randomUUID();
+          const [{ cnt }] = (await sql`SELECT count(*)::int AS cnt FROM transport_agencies`) as Array<{ cnt: number }>;
+          const code = `TRN-${String((cnt || 0) + 1).padStart(3, "0")}`;
+          await sql`
+            INSERT INTO transport_agencies (id, code, name, state)
+            VALUES (${resolvedAgencyId}, ${code}, ${agencyName}, 'Kerala')
+          `;
+        }
+      }
+
+      // 3. Driver Master
+      let resolvedDriverId: string | null = payload.driver_id || null;
+      if (drvName) {
+        const foundDrv = (await sql`
+          SELECT id FROM drivers
+          WHERE lower(trim(full_name)) = lower(trim(${drvName}))
+             OR (${cleanMobile} <> '' AND regexp_replace(mobile, '[^0-9]', '', 'g') = ${cleanMobile})
+          LIMIT 1
+        `) as Array<{ id: string }>;
+        if (foundDrv[0]) {
+          resolvedDriverId = foundDrv[0].id;
+          await sql`
+            UPDATE drivers
+            SET
+              full_name = ${drvName},
+              mobile = CASE WHEN ${drvMobile} <> '' THEN ${drvMobile} ELSE mobile END,
+              transport_agency_id = COALESCE(${resolvedAgencyId}, transport_agency_id),
+              updated_at = now()
+            WHERE id = ${resolvedDriverId}
+          `;
+        } else {
+          resolvedDriverId = crypto.randomUUID();
+          await sql`
+            INSERT INTO drivers (id, full_name, mobile, transport_agency_id)
+            VALUES (${resolvedDriverId}, ${drvName}, ${drvMobile}, ${resolvedAgencyId})
+          `;
+        }
+      }
+
+      // 4. Vehicle / Lorry Master
+      let resolvedVehicleId: string | null = payload.vehicle_id || null;
+      if (normalizedVehicle) {
+        const compactReg = normalizedVehicle.replace(/[^A-Z0-9]/g, "");
+        const foundVeh = (await sql`
+          SELECT id FROM vehicles
+          WHERE regexp_replace(upper(registration_number), '[^A-Z0-9]', '', 'g') = ${compactReg}
+          LIMIT 1
+        `) as Array<{ id: string }>;
+        if (foundVeh[0]) {
+          resolvedVehicleId = foundVeh[0].id;
+          await sql`
+            UPDATE vehicles
+            SET
+              capacity_label = ${payload.vehicle_capacity},
+              capacity_mt = ${capMt},
+              transport_agency_id = COALESCE(${resolvedAgencyId}, transport_agency_id),
+              default_driver_id = COALESCE(${resolvedDriverId}, default_driver_id),
+              updated_at = now()
+            WHERE id = ${resolvedVehicleId}
+          `;
+        } else {
+          resolvedVehicleId = crypto.randomUUID();
+          await sql`
+            INSERT INTO vehicles (
+              id, registration_number, capacity_label, capacity_mt, vehicle_type,
+              transport_agency_id, default_driver_id
+            )
+            VALUES (
+              ${resolvedVehicleId}, ${normalizedVehicle}, ${payload.vehicle_capacity},
+              ${capMt}, 'Interstate Lorry', ${resolvedAgencyId}, ${resolvedDriverId}
+            )
+            ON CONFLICT (registration_number) DO UPDATE SET
+              capacity_label = EXCLUDED.capacity_label,
+              capacity_mt = EXCLUDED.capacity_mt,
+              transport_agency_id = COALESCE(EXCLUDED.transport_agency_id, vehicles.transport_agency_id),
+              default_driver_id = COALESCE(EXCLUDED.default_driver_id, vehicles.default_driver_id),
+              updated_at = now()
+          `;
+        }
+      }
+
+      // 5. Loading Location & Destination Master
+      let resolvedLoadingId: string | null = payload.loading_location_id || null;
+      if (loadingName) {
+        const foundLoad = (await sql`
+          SELECT id, location_type FROM locations
+          WHERE lower(trim(name)) = lower(trim(${loadingName}))
+          LIMIT 1
+        `) as Array<{ id: string; location_type: string }>;
+        if (foundLoad[0]) {
+          resolvedLoadingId = foundLoad[0].id;
+          if (foundLoad[0].location_type === "destination") {
+            await sql`UPDATE locations SET location_type = 'both', updated_at = now() WHERE id = ${resolvedLoadingId}`;
+          }
+        } else {
+          resolvedLoadingId = crypto.randomUUID();
+          await sql`
+            INSERT INTO locations (id, name, location_type, city, state)
+            VALUES (${resolvedLoadingId}, ${loadingName}, 'loading', ${loadingParts.city}, ${loadingParts.state})
+          `;
+        }
+      }
+
+      let resolvedDestId: string | null = payload.destination_id || null;
+      if (destName) {
+        const foundDest = (await sql`
+          SELECT id, location_type FROM locations
+          WHERE lower(trim(name)) = lower(trim(${destName}))
+          LIMIT 1
+        `) as Array<{ id: string; location_type: string }>;
+        if (foundDest[0]) {
+          resolvedDestId = foundDest[0].id;
+          await sql`
+            UPDATE locations
+            SET
+              location_type = CASE WHEN location_type = 'loading' THEN 'both' ELSE location_type END,
+              standard_customer_rate = CASE WHEN ${custFreight} > 0 THEN ${custFreight} ELSE standard_customer_rate END,
+              updated_at = now()
+            WHERE id = ${resolvedDestId}
+          `;
+        } else {
+          resolvedDestId = crypto.randomUUID();
+          await sql`
+            INSERT INTO locations (id, name, location_type, city, state, standard_customer_rate)
+            VALUES (
+              ${resolvedDestId}, ${destName}, 'destination',
+              ${destParts.city}, ${destParts.state},
+              ${custFreight > 0 ? custFreight : null}
+            )
+          `;
+        }
+      }
+
+      // 6. Product Categories & Material Master
+      for (const item of cleanItems) {
+        const prodName = item.material_description.trim();
+        const prodCat = item.product_category.trim();
+        if (!prodName && !prodCat) continue;
+        const foundProd = (await sql`
+          SELECT id FROM products
+          WHERE lower(trim(name)) = lower(trim(${prodName || prodCat}))
+            AND lower(trim(category)) = lower(trim(${prodCat || prodName}))
+          LIMIT 1
+        `) as Array<{ id: string }>;
+        if (foundProd[0]) {
+          item.product_id = foundProd[0].id;
+        } else {
+          const newProdId = crypto.randomUUID();
+          const approxKg =
+            item.sheets > 0 && item.weight_mt > 0
+              ? Math.round(((item.weight_mt * 1000) / item.sheets) * 1000) / 1000
+              : null;
+          await sql`
+            INSERT INTO products (id, category, name, description, approx_sheet_weight_kg)
+            VALUES (
+              ${newProdId},
+              ${prodCat || "Commercial Plywood"},
+              ${prodName || prodCat},
+              ${prodName || prodCat},
+              ${approxKg}
+            )
+          `;
+          item.product_id = newProdId;
+        }
+      }
 
       await sql`
         INSERT INTO dispatches (
@@ -306,16 +547,16 @@ export async function POST(request: NextRequest) {
         VALUES (
           ${dispatchId}, ${dispatchNumber}, ${voucherNumber}, ${payload.dispatch_date},
           ${nextStatus}, 'PENDING',
-          ${payload.customer_id || null}, ${payload.customer_name.trim()},
+          ${resolvedCustomerId}, ${custName},
           ${payload.sourcing_company.trim() || "LORRYFLEET LOGISTICS"},
-          ${payload.loading_location_id || null}, ${payload.loading_location.trim()},
-          ${payload.destination_id || null}, ${payload.destination.trim()},
-          ${payload.transport_agency_id || null}, ${payload.transport_agency_name.trim()},
-          ${payload.vehicle_id || null}, ${normalizedVehicle}, ${payload.vehicle_capacity},
-          ${Number(payload.vehicle_capacity_mt) || 19},
-          ${payload.driver_id || null}, ${payload.driver_name.trim()}, ${payload.driver_mobile.trim()},
+          ${resolvedLoadingId}, ${loadingName},
+          ${resolvedDestId}, ${destName},
+          ${resolvedAgencyId}, ${agencyName},
+          ${resolvedVehicleId}, ${normalizedVehicle}, ${payload.vehicle_capacity},
+          ${capMt},
+          ${resolvedDriverId}, ${drvName}, ${drvMobile},
           ${materialSummary}, ${totalSheets}, ${totalWeight}, ${custFreight}, ${payload.remarks || ""},
-          ${Boolean(normalizedVehicle && payload.driver_name.trim())},
+          ${Boolean(normalizedVehicle && drvName)},
           ${totalWeight > 0},
           ${custFreight > 0},
           ${generateVoucherNow},

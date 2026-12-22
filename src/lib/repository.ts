@@ -913,6 +913,248 @@ export async function createOrUpdateDispatch(
       ? "generated"
       : payload.status;
 
+  // =========================================================================
+  // AUTO-SYNC RELEVANT ENTITIES INTO MASTER DATABASE (Local / Offline Mode)
+  // =========================================================================
+  const parseLoc = (raw: string, fallbackState = "") => {
+    const parts = raw
+      .split(",")
+      .map((p) => p.trim())
+      .filter(Boolean);
+    if (parts.length >= 2) {
+      return { city: parts[parts.length - 2], state: parts[parts.length - 1] };
+    }
+    return { city: parts[0] || "", state: fallbackState };
+  };
+
+  const custName = payload.customer_name.trim();
+  const agencyName = (payload.transport_agency_name || "").trim();
+  const drvName = payload.driver_name.trim();
+  const drvMobile = payload.driver_mobile.trim();
+  const cleanMobile = drvMobile.replace(/\D/g, "");
+  const loadingName = payload.loading_location.trim();
+  const destName = payload.destination.trim();
+  const destParts = parseLoc(destName, "");
+  const loadingParts = parseLoc(loadingName, "Kerala");
+  const capMt = Number(payload.vehicle_capacity_mt) || 19;
+  const custFreightNum = Number(payload.customer_freight) || 0;
+
+  // 1. Customer Master
+  let resolvedCustomerId: string | null = payload.customer_id || null;
+  if (custName) {
+    const existingCust = db.customers.find(
+      (c) => c.name.trim().toLowerCase() === custName.toLowerCase()
+    );
+    if (existingCust) {
+      resolvedCustomerId = existingCust.id;
+      if (!existingCust.default_destination && destName) {
+        existingCust.default_destination = destName;
+        if (!existingCust.city) existingCust.city = destParts.city;
+        if (!existingCust.state) existingCust.state = destParts.state;
+        existingCust.updated_at = now;
+      }
+    } else {
+      resolvedCustomerId = uuid();
+      db.customers.unshift({
+        id: resolvedCustomerId,
+        code: `CUST-${String(db.customers.length + 1).padStart(3, "0")}`,
+        name: custName,
+        contact_person: "",
+        phone: "",
+        email: "",
+        gstin: "",
+        city: destParts.city,
+        state: destParts.state,
+        default_destination: destName,
+        billing_address: "",
+        notes: "",
+        is_active: true,
+        created_at: now,
+        updated_at: now,
+      });
+    }
+  }
+
+  // 2. Transport Agency Master
+  let resolvedAgencyId: string | null = payload.transport_agency_id || null;
+  if (agencyName) {
+    const existingAg = db.transport_agencies.find(
+      (a) => a.name.trim().toLowerCase() === agencyName.toLowerCase()
+    );
+    if (existingAg) {
+      resolvedAgencyId = existingAg.id;
+    } else {
+      resolvedAgencyId = uuid();
+      db.transport_agencies.unshift({
+        id: resolvedAgencyId,
+        code: `TRN-${String(db.transport_agencies.length + 1).padStart(3, "0")}`,
+        name: agencyName,
+        contact_person: "",
+        phone: "",
+        gstin: "",
+        pan: "",
+        city: "",
+        state: "Kerala",
+        bank_account_info: "",
+        is_active: true,
+        created_at: now,
+        updated_at: now,
+      });
+    }
+  }
+
+  // 3. Driver Master
+  let resolvedDriverId: string | null = payload.driver_id || null;
+  if (drvName) {
+    const existingDrv = db.drivers.find(
+      (d) =>
+        d.full_name.trim().toLowerCase() === drvName.toLowerCase() ||
+        (cleanMobile !== "" && d.mobile.replace(/\D/g, "") === cleanMobile)
+    );
+    if (existingDrv) {
+      resolvedDriverId = existingDrv.id;
+      existingDrv.full_name = drvName;
+      if (drvMobile) existingDrv.mobile = drvMobile;
+      if (resolvedAgencyId) existingDrv.transport_agency_id = resolvedAgencyId;
+      existingDrv.updated_at = now;
+    } else {
+      resolvedDriverId = uuid();
+      db.drivers.unshift({
+        id: resolvedDriverId,
+        full_name: drvName,
+        mobile: drvMobile,
+        license_number: "",
+        transport_agency_id: resolvedAgencyId,
+        is_active: true,
+        created_at: now,
+        updated_at: now,
+      });
+    }
+  }
+
+  // 4. Vehicle / Lorry Master
+  let resolvedVehicleId: string | null = payload.vehicle_id || null;
+  if (normalizedVehicle) {
+    const compactReg = normalizedVehicle.replace(/[^A-Z0-9]/g, "");
+    const existingVeh = db.vehicles.find(
+      (v) =>
+        v.registration_number.toUpperCase().replace(/[^A-Z0-9]/g, "") ===
+        compactReg
+    );
+    if (existingVeh) {
+      resolvedVehicleId = existingVeh.id;
+      existingVeh.capacity_label = payload.vehicle_capacity;
+      existingVeh.capacity_mt = capMt;
+      if (resolvedAgencyId) existingVeh.transport_agency_id = resolvedAgencyId;
+      if (resolvedDriverId) existingVeh.default_driver_id = resolvedDriverId;
+      existingVeh.updated_at = now;
+    } else {
+      resolvedVehicleId = uuid();
+      db.vehicles.unshift({
+        id: resolvedVehicleId,
+        registration_number: normalizedVehicle,
+        capacity_label: payload.vehicle_capacity,
+        capacity_mt: capMt,
+        vehicle_type: "Interstate Lorry",
+        transport_agency_id: resolvedAgencyId,
+        default_driver_id: resolvedDriverId,
+        is_active: true,
+        created_at: now,
+        updated_at: now,
+      });
+    }
+  }
+
+  // 5. Loading & Destination Locations Master
+  let resolvedLoadingId: string | null = payload.loading_location_id || null;
+  if (loadingName) {
+    const existingLoad = db.locations.find(
+      (l) => l.name.trim().toLowerCase() === loadingName.toLowerCase()
+    );
+    if (existingLoad) {
+      resolvedLoadingId = existingLoad.id;
+      if (existingLoad.location_type === "destination") {
+        existingLoad.location_type = "both";
+      }
+      existingLoad.updated_at = now;
+    } else {
+      resolvedLoadingId = uuid();
+      db.locations.unshift({
+        id: resolvedLoadingId,
+        name: loadingName,
+        location_type: "loading",
+        city: loadingParts.city,
+        state: loadingParts.state,
+        is_active: true,
+        created_at: now,
+        updated_at: now,
+      });
+    }
+  }
+
+  let resolvedDestId: string | null = payload.destination_id || null;
+  if (destName) {
+    const existingDest = db.locations.find(
+      (l) => l.name.trim().toLowerCase() === destName.toLowerCase()
+    );
+    if (existingDest) {
+      resolvedDestId = existingDest.id;
+      if (existingDest.location_type === "loading") {
+        existingDest.location_type = "both";
+      }
+      if (custFreightNum > 0) {
+        existingDest.standard_customer_rate = custFreightNum;
+      }
+      existingDest.updated_at = now;
+    } else {
+      resolvedDestId = uuid();
+      db.locations.unshift({
+        id: resolvedDestId,
+        name: destName,
+        location_type: "destination",
+        city: destParts.city,
+        state: destParts.state,
+        standard_customer_rate: custFreightNum > 0 ? custFreightNum : null,
+        is_active: true,
+        created_at: now,
+        updated_at: now,
+      });
+    }
+  }
+
+  // 6. Products Master
+  for (const item of items) {
+    const prodName = item.material_description.trim();
+    const prodCat = item.product_category.trim();
+    if (!prodName && !prodCat) continue;
+    const existingProd = db.products.find(
+      (p) =>
+        p.name.trim().toLowerCase() === (prodName || prodCat).toLowerCase() &&
+        p.category.trim().toLowerCase() === (prodCat || prodName).toLowerCase()
+    );
+    if (existingProd) {
+      item.product_id = existingProd.id;
+    } else {
+      const newProdId = uuid();
+      const approxKg =
+        item.sheets > 0 && item.weight_mt > 0
+          ? Math.round(((item.weight_mt * 1000) / item.sheets) * 1000) / 1000
+          : null;
+      db.products.unshift({
+        id: newProdId,
+        category: prodCat || "Commercial Plywood",
+        name: prodName || prodCat,
+        description: prodName || prodCat,
+        standard_size: "8x4 ft",
+        approx_sheet_weight_kg: approxKg,
+        is_active: true,
+        created_at: now,
+        updated_at: now,
+      });
+      item.product_id = newProdId;
+    }
+  }
+
   const dispatchRecord: DispatchRecord = {
     id: dispatchId,
     dispatch_number: dispatchNumber,
@@ -920,22 +1162,22 @@ export async function createOrUpdateDispatch(
     dispatch_date: payload.dispatch_date,
     status: nextStatus,
     release_status: existingDispatch?.release_status || "PENDING",
-    customer_id: payload.customer_id || null,
-    customer_name: payload.customer_name.trim(),
+    customer_id: resolvedCustomerId,
+    customer_name: custName,
     sourcing_company: payload.sourcing_company.trim() || "LORRYFLEET LOGISTICS",
-    loading_location_id: payload.loading_location_id || null,
-    loading_location: payload.loading_location.trim(),
-    destination_id: payload.destination_id || null,
-    destination: payload.destination.trim(),
-    transport_agency_id: payload.transport_agency_id || null,
-    transport_agency_name: payload.transport_agency_name.trim(),
-    vehicle_id: payload.vehicle_id || null,
+    loading_location_id: resolvedLoadingId,
+    loading_location: loadingName,
+    destination_id: resolvedDestId,
+    destination: destName,
+    transport_agency_id: resolvedAgencyId,
+    transport_agency_name: agencyName,
+    vehicle_id: resolvedVehicleId,
     vehicle_number: normalizedVehicle,
     vehicle_capacity: payload.vehicle_capacity,
-    vehicle_capacity_mt: Number(payload.vehicle_capacity_mt) || 19,
-    driver_id: payload.driver_id || null,
-    driver_name: payload.driver_name.trim(),
-    driver_mobile: payload.driver_mobile.trim(),
+    vehicle_capacity_mt: capMt,
+    driver_id: resolvedDriverId,
+    driver_name: drvName,
+    driver_mobile: drvMobile,
     material_summary: materialSummary,
     total_sheets: totalSheets,
     total_weight_mt: totalWeight,

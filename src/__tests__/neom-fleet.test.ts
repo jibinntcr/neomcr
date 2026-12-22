@@ -280,10 +280,30 @@ describe("LORRYFLEET — Clean Production State & End-to-End Verification Suite"
       operatorActor
     );
 
-    // RBAC check
+    // RBAC check & Master Data Auto-Sync verification
     const adminData = await fetchAllFleetData(adminActor);
     const operatorData = await fetchAllFleetData(operatorActor);
     const viewerData = await fetchAllFleetData(viewerActor);
+
+    // Verify lorry info, driver, customer, agency, locations, and products auto-saved to Master Database!
+    expect(adminData.customers.some((c) => c.name === "Deccan Modular")).toBe(true);
+    expect(adminData.agencies.some((a) => a.name === "Dakshin Carriers")).toBe(true);
+    expect(
+      adminData.drivers.some(
+        (d) => d.full_name === "Shaji Mathew" && d.mobile === "9447088912"
+      )
+    ).toBe(true);
+    const autoSavedLorry = adminData.vehicles.find(
+      (v) => v.registration_number === "KL-07-CD-9988"
+    );
+    expect(autoSavedLorry).toBeDefined();
+    expect(autoSavedLorry?.capacity_label).toBe("25 MT");
+    expect(autoSavedLorry?.default_driver_id).toBeTruthy();
+    expect(autoSavedLorry?.transport_agency_id).toBeTruthy();
+    expect(
+      adminData.locations.some((l) => l.name === "Bengaluru, Karnataka")
+    ).toBe(true);
+    expect(adminData.products.length).toBeGreaterThanOrEqual(2);
 
     expect(adminData.settlements).toHaveLength(1);
     expect(operatorData.settlements).toHaveLength(0);
