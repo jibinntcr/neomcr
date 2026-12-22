@@ -20,9 +20,7 @@ import { toast } from "sonner";
 import { useFleet } from "@/context/fleet-context";
 import {
   amountToIndianWords,
-  calculateFreightMargin,
   canCreateOrEditDispatch,
-  canManageCollections,
   canViewInternalFinancials,
   formatDisplayDate,
   formatINR,
@@ -95,9 +93,6 @@ function NewDispatchFormContent() {
   const financeVisible = currentUser
     ? canViewInternalFinancials(currentUser.role)
     : false;
-  const canAdjustSettlement = currentUser
-    ? canManageCollections(currentUser.role)
-    : false;
 
   // Auto-generated codes for new dispatch
   const nextDispatchCode = useMemo(
@@ -151,12 +146,9 @@ function NewDispatchFormContent() {
   ]);
   const [remarks, setRemarks] = useState("");
 
-  // Freight & Private Internal Margin state
-  const [customerFreight, setCustomerFreight] = useState<string>("");
+  // Freight & Private Internal Margin state (Customer Freight = Actual Transport Cost + Freight Margin)
   const [actualTransportCost, setActualTransportCost] = useState<string>("");
-  const [showAdjustment, setShowAdjustment] = useState(false);
-  const [manualAdjustment, setManualAdjustment] = useState<string>("0");
-  const [adjustmentReason, setAdjustmentReason] = useState("");
+  const [freightMargin, setFreightMargin] = useState<string>("");
   const [changeNote, setChangeNote] = useState("");
 
   const [savedDraftBanner, setSavedDraftBanner] = useState<string | null>(null);
@@ -225,7 +217,6 @@ function NewDispatchFormContent() {
             ]
       );
       setRemarks(source.remarks || "");
-      setCustomerFreight(String(source.customer_freight || 0));
 
       const matchedSettlement = settlements.find(
         (s) => s.dispatch_id === source.id
@@ -234,10 +225,10 @@ function NewDispatchFormContent() {
         setActualTransportCost(
           String(matchedSettlement.actual_transport_cost || 0)
         );
-        setManualAdjustment(String(matchedSettlement.manual_adjustment || 0));
-        if (matchedSettlement.manual_adjustment !== 0) {
-          setShowAdjustment(true);
-        }
+        setFreightMargin(String(matchedSettlement.expected_margin || 0));
+      } else {
+        setActualTransportCost(String(source.customer_freight || 0));
+        setFreightMargin("0");
       }
       return;
     }
@@ -264,10 +255,14 @@ function NewDispatchFormContent() {
     if (draft.driver_mobile) setDriverMobile(draft.driver_mobile);
     if (draft.items && draft.items.length > 0) setItems(draft.items);
     if (draft.remarks !== undefined) setRemarks(draft.remarks);
-    if (draft.customer_freight !== undefined)
-      setCustomerFreight(String(draft.customer_freight));
-    if (draft.actual_transport_cost !== undefined)
-      setActualTransportCost(String(draft.actual_transport_cost));
+    const restoredActual = Number(draft.actual_transport_cost) || 0;
+    const restoredCustomer =
+      draft.customer_freight !== undefined
+        ? Number(draft.customer_freight) || 0
+        : restoredActual;
+    const restoredMargin = Math.max(restoredCustomer - restoredActual, 0);
+    setActualTransportCost(restoredActual > 0 ? String(restoredActual) : "");
+    setFreightMargin(restoredMargin > 0 ? String(restoredMargin) : "");
     setSavedDraftBanner(null);
     toast.success("Restored unsaved dispatch draft.");
   };
@@ -277,6 +272,11 @@ function NewDispatchFormContent() {
       ? customCapacityLabel.trim() || "Custom"
       : capacityPreset;
   const effectiveCapacityMt = parseCapacityMt(effectiveCapacityLabel);
+
+  const numericActualCost = Number(actualTransportCost) || 0;
+  const numericFreightMargin = Number(freightMargin) || 0;
+  const numericCustomerFreight =
+    Math.round((numericActualCost + numericFreightMargin) * 100) / 100;
 
   // Automatic continuous local draft persistence on edits
   useEffect(() => {
@@ -298,8 +298,8 @@ function NewDispatchFormContent() {
         driver_mobile: driverMobile,
         items,
         remarks,
-        customer_freight: Number(customerFreight) || 0,
-        actual_transport_cost: Number(actualTransportCost) || 0,
+        customer_freight: numericCustomerFreight,
+        actual_transport_cost: numericActualCost,
       });
       setLastAutoSaveTime(
         new Date().toLocaleTimeString([], {
@@ -312,8 +312,6 @@ function NewDispatchFormContent() {
 
     return () => clearTimeout(timer);
   }, [
-    actualTransportCost,
-    customerFreight,
     customerName,
     destination,
     dispatchDate,
@@ -324,6 +322,8 @@ function NewDispatchFormContent() {
     effectiveCapacityMt,
     items,
     loadingLocation,
+    numericActualCost,
+    numericCustomerFreight,
     remarks,
     sourcingCompany,
     transportAgencyName,
@@ -422,7 +422,7 @@ function NewDispatchFormContent() {
     setItems((prev) => prev.filter((_, idx) => idx !== index));
   };
 
-  // Totals & Live Freight Margin Formula: Customer Freight - Actual Transport Cost (+ Manual Adj)
+  // Totals
   const totalSheets = useMemo(
     () => items.reduce((acc, it) => acc + (Number(it.sheets) || 0), 0),
     [items]
@@ -433,15 +433,6 @@ function NewDispatchFormContent() {
         items.reduce((acc, it) => acc + (Number(it.weight_mt) || 0), 0) * 1000
       ) / 1000,
     [items]
-  );
-
-  const numericCustomerFreight = Number(customerFreight) || 0;
-  const numericActualCost = Number(actualTransportCost) || 0;
-  const numericAdjustment = showAdjustment ? Number(manualAdjustment) || 0 : 0;
-  const calculatedMargin = calculateFreightMargin(
-    numericCustomerFreight,
-    numericActualCost,
-    numericAdjustment
   );
 
   // Route-wise previous rate lookup
@@ -492,12 +483,8 @@ function NewDispatchFormContent() {
       return;
     }
     if (numericCustomerFreight <= 0) {
-      toast.error("Please enter a valid Customer Freight amount.");
-      return;
-    }
-    if (showAdjustment && numericAdjustment !== 0 && !adjustmentReason.trim()) {
       toast.error(
-        "A mandatory authorization reason is required for manual freight adjustments."
+        "Please enter Actual Transport Cost (and Freight Margin) so Customer Freight is greater than zero."
       );
       return;
     }
@@ -529,8 +516,7 @@ function NewDispatchFormContent() {
           remarks,
           customer_freight: numericCustomerFreight,
           actual_transport_cost: numericActualCost,
-          manual_adjustment: numericAdjustment,
-          adjustment_reason: adjustmentReason.trim() || undefined,
+          manual_adjustment: 0,
           generate_voucher_now: generateVoucherNow,
           change_note: changeNote.trim() || undefined,
         },
@@ -818,12 +804,15 @@ function NewDispatchFormContent() {
                     key={r.dispatch_id}
                     type="button"
                     onClick={() => {
-                      setCustomerFreight(String(r.customer_freight));
                       if (
                         r.actual_transport_cost !== null &&
                         r.actual_transport_cost !== undefined
                       ) {
                         setActualTransportCost(String(r.actual_transport_cost));
+                        setFreightMargin(String(r.expected_margin || 0));
+                      } else {
+                        setActualTransportCost(String(r.customer_freight));
+                        setFreightMargin("0");
                       }
                       toast.info(
                         `Applied previous rate from ${r.voucher_number}`
@@ -1143,51 +1132,25 @@ function NewDispatchFormContent() {
       </Card>
 
       {/* ===================================================================
-          SECTION D: FREIGHT CALCULATION (Customer vs Private Internal Margin)
+          SECTION D: FREIGHT & MANUAL MARGIN -> AUTO CUSTOMER FREIGHT
       =================================================================== */}
       <Card className="border-2 border-[#0B1D3A]/20">
         <CardHeader className="pb-3">
-          <CardTitle>D. Lorry Hire Freight & Private Margin Calculation</CardTitle>
+          <CardTitle>D. Lorry Hire Freight &amp; Margin Entry</CardTitle>
           <CardDescription>
-            Customer Freight prints on the official Lorry Hire Voucher. Internal
-            Transport Cost and Freight Margin are strictly confidential and
-            never appear on customer documents.
+            Enter Actual Transport Cost and Freight Margin manually. Their total
+            automatically sets the Customer Freight printed on the Lorry Hire
+            Voucher (internal cost &amp; margin never appear on the voucher).
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
-          {/* 1. Customer-Facing Freight */}
-          <div className="rounded-xl border border-slate-300 bg-white p-4 space-y-2">
-            <div className="flex items-center justify-between">
-              <Label htmlFor="customerFreight" className="text-[#0B1D3A] font-bold">
-                1. Customer Freight (INR — Printed on Lorry Hire Voucher) *
-              </Label>
-              <Badge variant="default">Customer-Facing</Badge>
-            </div>
-            <Input
-              id="customerFreight"
-              type="number"
-              inputMode="numeric"
-              min={0}
-              value={customerFreight}
-              onChange={(e) => setCustomerFreight(e.target.value)}
-              className="text-lg font-extrabold text-[#0B1D3A] h-13"
-              placeholder="50000"
-            />
-            <p className="text-xs text-slate-600">
-              In Words:{" "}
-              <strong className="text-[#0B1D3A]">
-                {amountToIndianWords(numericCustomerFreight)}
-              </strong>
-            </p>
-          </div>
-
-          {/* 2 & 3. Strictly Private Internal Transport Cost & Margin */}
+          {/* 1 & 2. Strictly Private Internal Transport Cost + Manual Freight Margin */}
           <div className="rounded-2xl border-2 border-[#C89B3C]/60 bg-amber-50/40 p-4 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <ShieldAlert className="h-4 w-4 text-[#9A7120]" />
                 <span className="text-xs font-extrabold uppercase tracking-wider text-[#0B1D3A]">
-                  Private Internal Financial Section
+                  Private Internal Financial Entry
                 </span>
               </div>
               <Badge variant="gold">Never Printed on Customer Voucher</Badge>
@@ -1196,7 +1159,7 @@ function NewDispatchFormContent() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <Label htmlFor="actualTransportCost">
-                  2. Actual Transport Cost (Payable to Agency/Driver)
+                  1. Actual Transport Cost (Payable to Agency/Driver) *
                 </Label>
                 <Input
                   id="actualTransportCost"
@@ -1206,88 +1169,63 @@ function NewDispatchFormContent() {
                   value={actualTransportCost}
                   onChange={(e) => setActualTransportCost(e.target.value)}
                   className="font-bold h-12"
-                  placeholder="48000"
+                  placeholder="e.g. 52000"
                 />
               </div>
 
-              {financeVisible ? (
-                <div className="space-y-1.5">
-                  <Label>3. Calculated Freight Margin (Auto)</Label>
-                  <div
-                    className={`h-12 rounded-xl px-4 flex items-center justify-between font-black text-lg border ${
-                      calculatedMargin >= 0
-                        ? "bg-[#0B1D3A] text-[#E3BC63] border-[#0B1D3A]"
-                        : "bg-red-50 text-red-700 border-red-300"
-                    }`}
-                  >
-                    <span>{formatINR(calculatedMargin)}</span>
-                    <span className="text-[11px] font-normal text-slate-300">
-                      {formatINR(numericCustomerFreight)} −{" "}
-                      {formatINR(numericActualCost)}
-                    </span>
-                  </div>
-                </div>
-              ) : (
-                <div className="rounded-xl bg-white/80 border border-slate-200 p-3 flex items-center gap-2 text-xs text-slate-600">
-                  <Lock className="h-4 w-4 text-slate-400 shrink-0" />
-                  Freight Margin summary is visible only to Administrator &
-                  Accounts roles.
-                </div>
-              )}
-            </div>
-
-            {/* Authorized Manual Adjustment Option */}
-            {canAdjustSettlement && (
-              <div className="pt-1">
-                <button
-                  type="button"
-                  onClick={() => setShowAdjustment((s) => !s)}
-                  className="text-xs font-bold text-[#0B1D3A] underline cursor-pointer"
-                >
-                  {showAdjustment
-                    ? "Hide Authorized Manual Margin Adjustment"
-                    : "+ Add Authorized Manual Margin Adjustment (Logged to Audit Trail)"}
-                </button>
-
-                {showAdjustment && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3 p-3 rounded-xl bg-white border border-slate-200">
-                    <div className="space-y-1">
-                      <Label htmlFor="manualAdj">
-                        Manual Adjustment (INR, + or -)
-                      </Label>
-                      <Input
-                        id="manualAdj"
-                        type="number"
-                        inputMode="numeric"
-                        value={manualAdjustment}
-                        onChange={(e) => setManualAdjustment(e.target.value)}
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <Label htmlFor="adjReason">
-                        Mandatory Authorization Reason *
-                      </Label>
-                      <Input
-                        id="adjReason"
-                        value={adjustmentReason}
-                        onChange={(e) => setAdjustmentReason(e.target.value)}
-                        placeholder="e.g. Halting / unloading rebate approved"
-                      />
-                    </div>
-                  </div>
-                )}
+              <div className="space-y-1.5">
+                <Label htmlFor="freightMargin">
+                  2. Freight Margin (Manual Entry)
+                </Label>
+                <Input
+                  id="freightMargin"
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  value={freightMargin}
+                  onChange={(e) => setFreightMargin(e.target.value)}
+                  className="font-bold h-12"
+                  placeholder="e.g. 2000"
+                />
               </div>
-            )}
+            </div>
 
             <div className="flex items-start gap-2 text-[11px] text-slate-600 bg-white/80 rounded-xl p-2.5 border border-slate-200/80">
               <AlertCircle className="h-4 w-4 text-[#C89B3C] shrink-0 mt-0.5" />
               <span>
-                Expected margin is recorded with status{" "}
+                Entered margin is recorded with status{" "}
                 <strong>Pending Collection (₹0 collected)</strong>. Actual cash
                 or bank settlements are recorded separately in{" "}
                 <strong>Collections</strong> and are never auto-marked collected.
               </span>
             </div>
+          </div>
+
+          {/* 3. Customer-Facing Total (Actual Transport Cost + Freight Margin) */}
+          <div className="rounded-xl border-2 border-[#0B1D3A] bg-white p-4 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Label className="text-[#0B1D3A] font-bold">
+                3. Customer Freight (INR — Printed on Lorry Hire Voucher)
+              </Label>
+              <Badge variant="default">Customer-Facing Total</Badge>
+            </div>
+
+            <div className="rounded-xl bg-[#0B1D3A] text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-2xl font-black text-[#E3BC63]">
+                {formatINR(numericCustomerFreight)}
+              </span>
+              <span className="text-xs text-slate-300 font-medium">
+                {formatINR(numericActualCost)} (Actual Cost) +{" "}
+                {formatINR(numericFreightMargin)} (Margin)
+              </span>
+            </div>
+
+            <p className="text-xs text-slate-600">
+              In Words:{" "}
+              <strong className="text-[#0B1D3A]">
+                {amountToIndianWords(numericCustomerFreight)}
+              </strong>
+            </p>
           </div>
 
           {editingDispatch && (
