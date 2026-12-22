@@ -2,7 +2,6 @@
 
 import React, { useMemo, useState } from "react";
 import {
-  Download,
   History,
   IndianRupee,
   Lock,
@@ -14,7 +13,6 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useFleet } from "@/context/fleet-context";
-import { exportRowsToCsv } from "@/lib/csv";
 import {
   calculateFreightMargin,
   canManageCollections,
@@ -295,40 +293,6 @@ export default function CollectionsPage() {
     }
   };
 
-  const exportPeriodCollectionsCsv = () => {
-    exportRowsToCsv(
-      `LORRYFLEET-Collections-${periodView}-${getTodayISO()}.csv`,
-      [
-        "Collection Date",
-        "Dispatch ID",
-        "Voucher Number",
-        "Vehicle",
-        "Route",
-        "Method",
-        "Reference",
-        "Collected By",
-        "Amount (INR)",
-        "Remarks",
-      ],
-      periodReceipts.map((c) => {
-        const d = dispatchMap.get(c.dispatch_id);
-        return [
-          c.collection_date,
-          d?.dispatch_number || c.dispatch_id,
-          d?.voucher_number || "",
-          d?.vehicle_number || "",
-          d ? `${d.loading_location} -> ${d.destination}` : "",
-          c.collection_method,
-          c.reference_number || "",
-          c.collected_by_name,
-          c.amount,
-          c.remarks || "",
-        ];
-      })
-    );
-    toast.success(`Exported ${periodView} collection report CSV.`);
-  };
-
   return (
     <div className="space-y-5">
       {/* Header */}
@@ -603,7 +567,7 @@ export default function CollectionsPage() {
               <div>
                 <CardTitle className="flex items-center gap-2">
                   <Wallet className="h-4 w-4 text-[#C89B3C]" />
-                  Collection Receipts Report ({periodView.toUpperCase()})
+                  Collection Receipts Summary ({periodView.toUpperCase()})
                 </CardTitle>
                 <CardDescription>
                   Total collected in selected window:{" "}
@@ -632,14 +596,6 @@ export default function CollectionsPage() {
                     </button>
                   ))}
                 </div>
-                <Button
-                  size="sm"
-                  variant="gold"
-                  onClick={exportPeriodCollectionsCsv}
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  Export CSV
-                </Button>
               </div>
             </CardHeader>
             <CardContent>

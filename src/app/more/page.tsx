@@ -4,7 +4,6 @@ import React from "react";
 import Link from "next/link";
 import {
   ArrowRight,
-  BarChart3,
   ClipboardCheck,
   Database,
   LogOut,
@@ -51,13 +50,13 @@ export default function MoreMenuPage() {
           Operations Hub &amp; Settings
         </h1>
         <p className="text-xs sm:text-sm text-slate-300 mt-0.5">
-          Access dispatch release control, master directories, CSV reports,
-          offline night-yard sync, and role access settings.
+          Access dispatch release control, master directories, offline
+          night-yard sync, and role access settings.
         </p>
       </div>
 
       {/* Primary Quick Modules */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <Link
           href="/dispatch-control"
           className="rounded-2xl border border-slate-200 bg-white p-4 hover:border-[#C89B3C] transition flex flex-col justify-between gap-3 shadow-2xs"
@@ -90,24 +89,6 @@ export default function MoreMenuPage() {
             </h2>
             <p className="text-xs text-slate-500 mt-1">
               Customers, agencies, vehicles, drivers, products &amp; route rates.
-            </p>
-          </div>
-        </Link>
-
-        <Link
-          href="/reports"
-          className="rounded-2xl border border-slate-200 bg-white p-4 hover:border-[#C89B3C] transition flex flex-col justify-between gap-3 shadow-2xs"
-        >
-          <div className="h-10 w-10 rounded-xl bg-[#0B1D3A] text-[#E3BC63] flex items-center justify-center">
-            <BarChart3 className="h-5 w-5" />
-          </div>
-          <div>
-            <h2 className="text-sm font-extrabold text-[#0B1D3A] flex items-center justify-between">
-              Reports &amp; CSV
-              <ArrowRight className="h-4 w-4 text-[#C89B3C]" />
-            </h2>
-            <p className="text-xs text-slate-500 mt-1">
-              8 operational &amp; margin reconciliation reports with CSV export.
             </p>
           </div>
         </Link>

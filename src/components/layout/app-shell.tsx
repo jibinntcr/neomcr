@@ -4,7 +4,6 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  BarChart3,
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
@@ -45,7 +44,6 @@ const DESKTOP_NAV_ITEMS: NavItem[] = [
   { href: "/collections", label: "Margin & Collections", icon: IndianRupee },
   { href: "/dispatch-control", label: "Dispatch Control", icon: ClipboardCheck },
   { href: "/masters", label: "Master Database", icon: Database },
-  { href: "/reports", label: "Reports & CSV", icon: BarChart3 },
   { href: "/more", label: "More & Settings", icon: Menu },
 ];
 
@@ -98,7 +96,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         return (
           pathname.startsWith("/more") ||
           pathname.startsWith("/masters") ||
-          pathname.startsWith("/reports") ||
           pathname.startsWith("/dispatch-control")
         );
     }
