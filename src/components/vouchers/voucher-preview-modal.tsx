@@ -26,6 +26,7 @@ import {
   shareVoucherPdfNative,
   shareVoucherViaWhatsApp,
 } from "@/lib/voucher-pdf";
+import { AUTHORIZED_SIGNATURE_DATA_URL } from "@/lib/signature-asset";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -486,7 +487,7 @@ export function VoucherPreviewModal({
 
             {/* Signature Spaces */}
             <div className="grid grid-cols-2 gap-6 pt-4">
-              <div className="rounded-lg border border-slate-300 p-3 pt-10 text-center">
+              <div className="flex min-h-[132px] flex-col justify-end rounded-lg border border-slate-300 p-3 text-center">
                 <div className="border-t border-slate-400 pt-1.5 text-xs font-bold text-[#0B1D3A]">
                   DRIVER SIGNATURE
                 </div>
@@ -494,13 +495,26 @@ export function VoucherPreviewModal({
                   {safe.driver_name} ({safe.driver_mobile})
                 </p>
               </div>
-              <div className="rounded-lg border border-slate-300 p-3 pt-10 text-center">
-                <div className="border-t border-slate-400 pt-1.5 text-xs font-bold text-[#0B1D3A]">
-                  AUTHORIZED SIGNATORY
-                </div>
-                <p className="text-[11px] text-slate-500">
+              <div className="flex min-h-[132px] flex-col justify-between rounded-lg border border-slate-300 p-3 text-center">
+                <p className="text-[11px] font-bold text-[#0B1D3A]">
                   For {(safe.sourcing_company || "LORRYFLEET LOGISTICS").toUpperCase()}
                 </p>
+                <div className="flex items-center justify-center py-0.5">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={AUTHORIZED_SIGNATURE_DATA_URL}
+                    alt="Authorized Signatory Signature"
+                    className="mx-auto h-16 w-auto object-contain select-none pointer-events-none -mb-1.5"
+                  />
+                </div>
+                <div>
+                  <div className="border-t border-slate-400 pt-1.5 text-xs font-bold text-[#0B1D3A]">
+                    AUTHORIZED SIGNATORY
+                  </div>
+                  <p className="text-[11px] text-slate-500">
+                    Dispatch &amp; Logistics Control, Kerala
+                  </p>
+                </div>
               </div>
             </div>
           </div>

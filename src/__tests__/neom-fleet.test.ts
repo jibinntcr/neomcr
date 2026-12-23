@@ -216,7 +216,13 @@ describe("LORRYFLEET — Clean Production State & End-to-End Verification Suite"
       expect(Math.round(pdfDoc.internal.pageSize.getWidth())).toBe(210);
       expect(Math.round(pdfDoc.internal.pageSize.getHeight())).toBe(297);
 
-      const decodedText = extractReadablePdfText(pdfDoc.output());
+      const rawPdf = pdfDoc.output();
+      // Verify embedded Authorized Signatory PNG image XObject is present in PDF
+      expect(rawPdf).toContain("/Subtype /Image");
+      expect(rawPdf).toContain("/Width 420");
+      expect(rawPdf).toContain("/Height 366");
+
+      const decodedText = extractReadablePdfText(rawPdf);
 
       expect(decodedText).toContain("LORRYFLEET LOGISTICS");
       expect(decodedText).toContain("LORRY HIRE VOUCHER");

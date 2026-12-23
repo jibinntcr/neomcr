@@ -6,6 +6,10 @@ import {
   formatINR,
   formatNumberIN,
 } from "@/lib/format";
+import {
+  AUTHORIZED_SIGNATURE_ASPECT,
+  AUTHORIZED_SIGNATURE_DATA_URL,
+} from "@/lib/signature-asset";
 import type { VoucherRecord } from "@/types/fleet";
 
 /**
@@ -528,19 +532,26 @@ export async function buildLorryHireVoucherPdf(
   // =========================================================================
   // 7. SIGNATURE SPACES (Fixed cleanly near bottom of A4 sheet)
   // =========================================================================
-  const sigY = Math.max(fy + 33, 240);
+  const sigBoxHeight = 35;
+  const sigY = Math.min(Math.max(fy + 28, 236), 243);
   const sigBoxWidth = (contentWidth - 12) / 2;
+  const sigLineOffset = 25.5;
 
-  // Driver signature box
+  // Driver signature box (left — open for physical driver signature)
   doc.setDrawColor(...BORDER_GREY);
   doc.setLineWidth(0.3);
-  doc.roundedRect(margin, sigY, sigBoxWidth, 30, 1.5, 1.5, "S");
-  doc.line(margin + 8, sigY + 20, margin + sigBoxWidth - 8, sigY + 20);
+  doc.roundedRect(margin, sigY, sigBoxWidth, sigBoxHeight, 1.5, 1.5, "S");
+  doc.line(
+    margin + 8,
+    sigY + sigLineOffset,
+    margin + sigBoxWidth - 8,
+    sigY + sigLineOffset
+  );
 
   doc.setFont(fontFamily, "bold");
   doc.setFontSize(8.8);
   doc.setTextColor(...NAVY);
-  doc.text("DRIVER SIGNATURE", margin + sigBoxWidth / 2, sigY + 24.5, {
+  doc.text("DRIVER SIGNATURE", margin + sigBoxWidth / 2, sigY + 29.8, {
     align: "center",
   });
   doc.setFont(fontFamily, "normal");
@@ -549,23 +560,48 @@ export async function buildLorryHireVoucherPdf(
   doc.text(
     `${v.driver_name} (${v.driver_mobile})`,
     margin + sigBoxWidth / 2,
-    sigY + 28.3,
+    sigY + 33.4,
     { align: "center" }
   );
 
-  // Authorized Signatory box
+  // Authorized Signatory box (right — pre-signed with company authorized signature)
   const authX = margin + sigBoxWidth + 12;
-  doc.roundedRect(authX, sigY, sigBoxWidth, 30, 1.5, 1.5, "S");
+  doc.roundedRect(authX, sigY, sigBoxWidth, sigBoxHeight, 1.5, 1.5, "S");
   doc.setFont(fontFamily, "bold");
   doc.setFontSize(8);
   doc.setTextColor(...NAVY);
-  doc.text(`For ${companyHeading}`, authX + sigBoxWidth / 2, sigY + 6, {
+  doc.text(`For ${companyHeading}`, authX + sigBoxWidth / 2, sigY + 5.2, {
     align: "center",
   });
 
-  doc.line(authX + 8, sigY + 20, authX + sigBoxWidth - 8, sigY + 20);
+  // Signature line drawn first so natural pen ink sits cleanly over it
+  doc.line(
+    authX + 8,
+    sigY + sigLineOffset,
+    authX + sigBoxWidth - 8,
+    sigY + sigLineOffset
+  );
+
+  // Embed official Authorized Signatory handwritten signature
+  const sigImgH = 19.5;
+  const sigImgW = sigImgH * AUTHORIZED_SIGNATURE_ASPECT;
+  const sigImgX = authX + (sigBoxWidth - sigImgW) / 2;
+  const sigImgY = sigY + 6.2;
+  doc.addImage(
+    AUTHORIZED_SIGNATURE_DATA_URL,
+    "PNG",
+    sigImgX,
+    sigImgY,
+    sigImgW,
+    sigImgH,
+    "authorized_sig",
+    "FAST"
+  );
+
+  doc.setFont(fontFamily, "bold");
   doc.setFontSize(8.8);
-  doc.text("AUTHORIZED SIGNATORY", authX + sigBoxWidth / 2, sigY + 24.5, {
+  doc.setTextColor(...NAVY);
+  doc.text("AUTHORIZED SIGNATORY", authX + sigBoxWidth / 2, sigY + 29.8, {
     align: "center",
   });
   doc.setFont(fontFamily, "normal");
@@ -574,7 +610,7 @@ export async function buildLorryHireVoucherPdf(
   doc.text(
     "Dispatch & Logistics Control, Kerala",
     authX + sigBoxWidth / 2,
-    sigY + 28.3,
+    sigY + 33.4,
     { align: "center" }
   );
 
